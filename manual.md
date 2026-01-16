@@ -10,3 +10,4 @@ git push  # Отправить на Github
 
 git pull && git add . && git commit -m "Проверка" && git push # одной командой
 
+gsave #alias для одной команды
