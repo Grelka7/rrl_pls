@@ -1,0 +1,911 @@
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+}
+
+@media print {
+    @page {
+        size: A4;
+        margin: 1mm;
+        margin-top: 0;
+    }
+
+    body {
+        margin: 0;
+        padding: 0;
+        -webkit-print-color-adjust: exact !important;
+        color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        max-width: 190mm !important;
+    }
+
+    .controls, .buttons-container, .modal, header, footer,
+    script, .no-print, #historyModal {
+        display: none !important;
+    }
+
+    .passes-container {
+        display: flex;
+        justify-content: center;
+        gap: 10mm;
+        margin-top: 0;
+        padding-top: 1mm;
+        padding: 10mm;
+    }
+
+    .pass-container {
+        width: 90mm;
+        height: 113mm;
+        border: 1px solid #000;
+        page-break-inside: avoid;
+        overflow: hidden;
+    }
+
+    .pass-field {
+        page-break-inside: avoid;
+    }
+        .controls, .modal, .small-btn {
+        display: none !important;
+    }
+    
+    .passes-container {
+        margin-top: 0;
+    }
+    
+    .checked-by-line {
+        border-bottom: 1px solid black;
+        display: inline-block;
+        min-width: 40mm;
+    }
+    .tmc-field {
+        flex-shrink: 1; /* Позволяет сжиматься */
+        min-height: 20mm; /* Минимальная высота */
+        max-height: 35mm; /* Максимальная высота для печати */
+        overflow: hidden !important;
+    }
+
+    .tmc-content {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5mm; /* Уменьшен отступ */
+        overflow: hidden;
+        max-height: 25mm; /* Ограничение высоты */
+    }
+
+    .tmc-line {
+        border-bottom: 1px solid black;
+        min-height: 2mm; /* Уменьшено */
+        padding: 0 0.0855mm;
+        font-size: 6.5pt; /* Уменьшен шрифт */
+        line-height: 1; /* Уменьшен интерлиньяж */
+        word-break: break-word;
+        word-wrap: break-word;
+        white-space: normal;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+    
+}
+
+.signature-line {
+  border-bottom: 1px solid black;
+  min-height: 3mm;
+  margin: 0.5mm 0;
+  text-align: left;
+}
+
+.passes-container {
+    display: flex;
+    justify-content: center;
+    gap: 10mm;
+    padding: 10mm;
+}
+
+.pass-container {
+    width: 90mm;
+    height: 133mm;
+    border: 1px solid #000;
+    background: white;
+    overflow: hidden;
+    
+}
+
+.pass-content {
+    padding: 3.42mm;
+    font-size: 6.84pt;
+    height: calc(133mm - 6.84mm);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    justify-content: space-between;
+}
+
+
+.pass-top {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.pass-bottom {
+    margin-top: auto;
+}
+
+.controls {
+    max-width: 1200px;
+    margin: 20px auto;
+    padding: 20px;
+    background: #f5f5f5;
+    border-radius: 8px;
+    display: flex;
+    gap: 60px;
+}
+
+.pass-controls {
+    flex: 1;
+    padding: 15px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.form-group {
+    display: grid;
+    gap: 10px;
+}
+
+.form-title {
+    text-align: center;
+    color: #007bff;
+    margin-bottom: 15px;
+}
+
+label {
+    font-weight: bold;
+    margin-top: 10px;
+}
+
+input, select, textarea {
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    width: 100%;
+}
+
+#date_left, #date_right {
+	width: 97%;
+}
+
+#quantity_left, #quantity_right {
+    width: 530px;
+}
+
+textarea {
+    min-height: 36px;
+    line-height: 1.4;
+    font-family: inherit;
+    font-size: inherit;
+    position: relative;
+}
+
+.tmc-textarea-container {
+    position: relative;
+    width: 57ch;
+}
+
+.tmc-textarea-container textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 90%;
+}
+
+input[type="date"] {
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    width: 100%;
+    font-family: inherit;
+}
+
+.buttons-container {
+    text-align: center;
+    margin-top: 20px;
+}
+
+button {
+    margin: 10px;
+    padding: 10px 20px;
+    background: #007bff;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #0056b3;
+}
+
+.company-name {
+    text-align: center;
+    font-weight: bold;
+    font-size: 8.55pt;
+    margin-bottom: 1.71mm;
+    white-space: nowrap;
+}
+
+.pass-title {
+    text-align: center;
+    font-size: 7.695pt;
+    margin-bottom: 0.855mm;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.855mm;
+}
+
+.pass-number {
+    margin-left: 1mm;
+}
+
+.date-field {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1mm;
+    font-size: 8pt;
+    margin-bottom: 2mm;
+}
+
+.date-part {
+    display: flex;
+    align-items: center;
+    gap: 0.5mm;
+}
+
+.date-value {
+    border-bottom: 1px solid black;
+    min-width: 6mm;
+    text-align: center;
+    padding: 0 0.5mm;
+}
+
+.month-value {
+    border-bottom: 1px solid black;
+    min-width: 16mm;
+    text-align: center;
+    padding: 0 0.5mm;
+}
+
+.pass-field {
+    position: relative;
+    margin-bottom: 2mm;
+    overflow: visible;
+}
+
+.pass-field-content {
+    font-size: 6.84pt;
+    line-height: 1.1;
+    display: flex;
+    align-items: center;
+}
+
+.field-label {
+    white-space: nowrap;
+    margin-right: 0.4275mm;
+    font-size: 6.84pt;
+    min-width: 21.375mm;
+}
+
+.field-value {
+    flex-grow: 1;
+    border-bottom: 1px solid black;
+    padding: 0 0.5mm;
+    min-height: 3mm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 8pt;
+    
+    margin-bottom: 2mm;
+}
+
+.tmc-field {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.tmc-header {
+    font-size: 6.84pt;
+    margin-bottom: 0.855mm;
+}
+
+.tmc-line {
+    border-bottom: 1px solid black;
+    min-height: 2.565mm;
+    padding: 0 0.0855mm;
+    font-size: 5.985pt;
+    line-height: 1.1;
+    word-break: break-word;
+    word-wrap: break-word;
+    white-space: normal;
+}
+
+.tmc-content {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1mm;
+}
+.pass-field-long {
+    font-size: 7pt;
+}
+
+.pass-field-sublabel {
+    font-size: 6pt;
+    color: #000;
+    position: relative;
+    margin-top: 0;
+    width: 100%;
+    text-align: center;
+    line-height: 1;
+}
+
+
+
+
+
+/* Только для экрана */
+@media screen {
+    .pass-container {
+        width: 126.2mm; /* 95mm * 1.7 */
+        height: 196.3mm; /* 133mm * 1.7 */
+    }
+    
+    .pass-content {
+        padding: 4.814mm; /* 3.42mm * 1.7 */
+        font-size: 9.628pt; /* 6.84pt * 1.7 */
+        height: calc(196.1mm - 9.628mm); /* (133mm * 1.7) - (6.84mm * 1.7) */
+    }
+    
+    /* Увеличиваем все размеры в 1.7 раза */
+    .company-name { font-size: 12.35pt; }
+    .pass-title { font-size: 11.0815pt; }
+    .date-field { font-size: 11.6pt; }
+    .field-label, .pass-field-content { font-size: 9.628pt; }
+    .field-value { font-size: 11.6pt; }
+    .tmc-header { font-size: 9.628pt; }
+    .tmc-line { font-size: 8.1745pt; }
+    .pass-field-sublabel { font-size: 8.2pt; }
+    
+    /* Увеличиваем отступы */
+    .pass-field { margin-bottom: 2.8mm; }
+    .company-name { margin-bottom: 1.707mm; }
+    .pass-title { margin-bottom: 1.1535mm; }
+    .date-field { margin-bottom: 2.8mm; }
+    .field-label { min-width: 29.3375mm; margin-right: 0.62675mm; }
+    
+}
+
+
+
+/* Добавьте эти стили в существующий файл */
+
+/* Панель управления */
+.controls {
+    max-width: 1200px;
+    margin: 20px auto;
+    padding: 20px;
+    background: #f5f5f5;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.form-row {
+    display: flex;
+    gap: 40px;
+    margin-bottom: 20px;
+}
+
+.form-column {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Выпадающие списки и кнопки */
+select {
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    width: 100%;
+    margin-bottom: 5px;
+}
+
+.small-btn {
+    padding: 5px 10px;
+    background: #6c757d;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    margin-bottom: 15px;
+}
+
+.small-btn:hover {
+    background: #5a6268;
+}
+
+/* Кнопки действий */
+.buttons-container {
+    text-align: center;
+    margin-top: 20px;
+}
+
+button {
+    margin: 5px;
+    padding: 10px 20px;
+    background: #007bff;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+button:hover {
+    background: #0056b3;
+}
+
+.print-btn {
+    background: #28a745;
+}
+
+.print-btn:hover {
+    background: #218838;
+}
+
+.clear-btn {
+    background: #dc3545;
+}
+
+.clear-btn:hover {
+    background: #c82333;
+}
+
+/* Модальное окно */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+    background-color: #fefefe;
+    margin: 5% auto;
+    padding: 20px;
+    border: 1px solid #888;
+    width: 80%;
+    max-width: 600px;
+    border-radius: 8px;
+    position: relative;
+}
+
+.close {
+    color: #aaa;
+    float: right;
+    font-size: 28px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.close:hover {
+    color: #000;
+}
+
+/* Содержимое справочника */
+.dictionary-form {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.dictionary-form input {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+.dictionary-form button {
+    padding: 10px 20px;
+}
+
+.dictionary-list {
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.dictionary-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px;
+    border-bottom: 1px solid #eee;
+}
+
+.dictionary-item:hover {
+    background-color: #f9f9f9;
+}
+
+.dictionary-item button {
+    padding: 5px 10px;
+    margin-left: 5px;
+    font-size: 12px;
+}
+
+.delete-btn {
+    background: #dc3545;
+}
+
+.delete-btn:hover {
+    background: #c82333;
+}
+
+/* Адаптивность */
+@media (max-width: 768px) {
+    .form-row {
+        flex-direction: column;
+        gap: 20px;
+    }
+    
+    .modal-content {
+        width: 95%;
+        margin: 10% auto;
+    }
+}
+
+
+/* Стили для модального окна справочников */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+    background-color: #fefefe;
+    margin: 5% auto;
+    padding: 20px;
+    border: 1px solid #888;
+    width: 80%;
+    max-width: 600px;
+    border-radius: 8px;
+    position: relative;
+}
+
+.close {
+    color: #aaa;
+    float: right;
+    font-size: 28px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.close:hover {
+    color: #000;
+}
+
+.dictionary-content {
+    margin-top: 20px;
+}
+
+.dictionary-form {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.dictionary-form input {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+.dictionary-list {
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.dictionary-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px;
+    border-bottom: 1px solid #eee;
+}
+
+.dictionary-item:hover {
+    background-color: #f9f9f9;
+}
+
+.delete-btn {
+    background: #dc3545;
+    color: white;
+    border: none;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.delete-btn:hover {
+    background: #c82333;
+}
+
+
+.print-corner-btn {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    background: white;
+    color: #949494ff;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    cursor: pointer;
+    z-index: 1000;
+    padding: 4px 8px;
+    font-size: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.print-corner-btn:hover {
+    background: #f8f9fa;
+    border-color: #949494ff;
+}
+
+/* Обязательно скрываем при печати */
+@media print {
+    .print-floating-btn,
+    .print-mini-btn,
+    .print-tiny-btn,
+    .print-corner-btn,
+    .top-controls {
+        display: none !important;
+    }
+    
+    /* Убираем отступ, который мог добавиться из-за кнопки */
+    .pass-container {
+        margin-top: 0 !important;
+    }
+}
+
+/* Дополнительно: убираем фон и границы при печати для чистоты */
+@media print {
+    body {
+        margin: 0;
+        padding: 0;
+        background: white !important;
+    }
+    
+
+}
+
+        /* Стили для маленькой иконки печати рядом с заголовком */
+        .print-header-btn {
+            position: absolute;
+            top: 3.42mm; /* Соответствует padding контейнера */
+            left: 3.42mm; /* Соответствует padding контейнера */
+            background: #949494ff;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            z-index: 10;
+            padding: 2px 6px;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+          
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        
+        .print-header-btn:hover {
+            background: #949494ff;
+            
+        }
+        
+     
+        /* Позиционируем контейнер пропуска */
+        .pass-container {
+            position: relative; /* Для позиционирования кнопки внутри */
+        }
+        
+        /* При печати скрываем кнопку */
+        @media print {
+            .print-header-btn {
+                display: none !important;
+            }
+        }
+        
+        /* Для экрана увеличиваем размеры */
+        @media screen {
+            .print-header-btn {
+                top: 5.814mm; /* 3.42mm * 1.7 */
+                left: 5.814mm; /* 3.42mm * 1.7 */
+                width: 32px; /* 24px * 1.33 */
+                height: 32px;
+                font-size: 14px;
+                padding: 4px;
+            }
+        }
+
+        /* Стили для выпадающих списков */
+.dropdown-list {
+    position: fixed;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    z-index: 1000;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.dropdown-list div {
+    padding: 8px;
+    cursor: pointer;
+    border-bottom: 1px solid #eee;
+}
+
+.dropdown-list div:hover {
+    background: #f5f5f5;
+}
+
+.dropdown-list div:last-child {
+    border-bottom: none;
+}
+
+/* Стили для редактируемых полей */
+[contenteditable="true"]:focus {
+    outline: none;
+    background: #f8f9fa;
+    border-bottom-color: #007bff !important;
+}
+
+/* Стили для меню */
+.menu-btn {
+    position: absolute;
+    top: 3.42mm;
+    right: 3.42mm;
+    background: #007bff;
+    color: white;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    z-index: 10;
+    padding: 2px 6px;
+    font-size: 11px;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+
+.menu-btn:hover {
+    background: #0056b3;
+}
+
+/* Для экрана увеличиваем размеры */
+@media screen {
+    .menu-btn {
+        top: 5.814mm;
+        right: 5.814mm;
+        width: 32px;
+        height: 32px;
+        font-size: 14px;
+    }
+}
+
+/* Скрываем при печати */
+@media print {
+    .menu-btn,
+    .dropdown-list,
+    .modal {
+        display: none !important;
+    }
+}
+
+/* Модальное окно */
+.modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    z-index: 1000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.modal > div {
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    width: 90%;
+    max-width: 500px;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+/* Стили для текстового поля ТМЦ */
+.tmc-textarea {
+    width: 100%;
+    height: 20mm;
+    border: 1px solid #000;
+    border-radius: 2px;
+    padding: 2mm;
+    font-size: 6.84pt;
+    font-family: inherit;
+    resize: vertical;
+    box-sizing: border-box;
+    background: transparent;
+}
+
+/* Для экрана увеличиваем размеры */
+@media screen {
+    .tmc-textarea {
+        height: 38mm; /* 40mm * 1.7 */
+        padding: 3.4mm; /* 2mm * 1.7 */
+        font-size: 11.628pt; /* 6.84pt * 1.7 */
+    }
+}
+
+/* При печати скрываем бордер и фон */
+@media print {
+    .tmc-textarea {
+        border: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+        height: auto !important;
+        min-height: 40mm;
+        overflow: hidden;
+        font-size: 6.985pt !important;
+        resize: none !important;
+    }
+}
+
+/* Скрываем placeholder при печати */
+@media print {
+    .tmc-textarea::placeholder {
+        color: transparent !important;
+    }
+}
+

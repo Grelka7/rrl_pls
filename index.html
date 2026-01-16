@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Материальный пропуск</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="pass-container">
+    <!-- Кнопка печати в левом верхнем углу контейнера -->
+    <button onclick="window.print()" class="print-header-btn" title="Печать пропуска">
+        🖨
+    </button>
+    
+    <div class="pass-content">
+        <div class="pass-top">
+            <div class="company-name">ООО «Газпром добыча Ноябрьск»</div>
+            <div class="pass-title">Материальный пропуск №<span class="pass-number"></span></div>
+            <div class="date-field">
+                Дата выдачи
+                <div class="date-part">«<span class="date-value"></span>»</div>
+                <span class="month-value">12</span>
+                <div class="date-part">2025 г.</div>
+            </div>
+            <div class="pass-field presenter-field">
+                <div class="pass-field-content ">
+                    <span class="field-label">Предъявитель</span>
+                    <span class="field-value">Лапин Владимир Михайлович</span>
+                </div>
+                <div class="pass-field-sublabel" style="margin-left: 40px;">(Ф.И.О.)</div>
+            </div>
+            <div class="pass-field organization-field">
+                <div class="pass-field-content ">
+                    <span class="field-label">Организация</span>
+                    <span class="field-value">УАВР, ПЛС</span>
+                </div>
+                <div class="pass-field-sublabel">
+                    <div class="sublabel-split" style="text-align: left;">
+                        <span>(отправитель)</span> 
+                        <span style="margin-left: 70px;">(структурное подразделение, служба, отдел)</span>
+                    </div>
+                </div>
+            </div>
+            <div class="pass-field destination-field">
+                <div class="pass-field-content ">
+                    <span class="field-label">Место доставки</span>
+                    <span class="field-value">Управление связи</span>
+                </div>
+                <div class="sublabel-split">
+                <span>(получатель)</span>
+                </div>
+            </div>
+            <div class="pass-field">
+                <div class="pass-field-content">
+                    <span class="field-label">Марка, гос. номер ТС</span>
+                    <span class="field-value"></span>
+                </div>
+            </div>
+            <div class="pass-field tmc-field">
+                <div class="tmc-header">
+                    <span class="field-label">Наименование ТМЦ</span>
+                </div>
+                <div class="tmc-content">
+          
+                 
+
+                </div>
+            </div>
+        </div>
+        <div class="pass-bottom">
+            <div class="pass-field">
+                <div class="pass-field-content">
+                    <span class="field-label">Количество мест, шт., тн.</span>
+                    <span class="field-value"></span>
+                </div>
+            </div>
+            <div class="pass-field">
+                <div class="pass-field-content"></div>
+                    <span class="field-label" >Подпись ответственного за ТМЦ</span>
+                    <span class="field-value" >Начальник ПЛС Лапин В.М.</span>
+                <div class="pass-field-sublabel">(должность, фамилия, подпись)</div>
+            </div>
+            <div class="pass-field">
+                <div class="pass-field-content" style="text-align: center; justify-content: center;">
+                    Разрешён <span style="margin: 0 10mm;">вывоз</span>
+                </div>
+                <div class="pass-field-sublabel" style="text-align: center;">(внос, вынос, ввоз, вывоз)</div>
+            </div>
+            <div class="pass-field" style="margin-bottom: 1mm; margin-top: -2mm;">
+                <div style="text-align: left;">
+                    <div>Документы</div>
+                    <div>и ТМЦ проверил 
+                        <span style="border-bottom: 1px solid black; display: inline-block; width: 40mm;"></span>
+                    </div>
+                </div>
+                <div class="pass-field-sublabel" style="margin-left: 0px;">(Ф.И.О. подпись работника КПП)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="renderer.js"></script>
+<script>
+// Простая функция печати
+function printPass() {
+    console.log('Кнопка печати нажата');
+    window.print();
+}
+</script>
+
+</body>
+</html>

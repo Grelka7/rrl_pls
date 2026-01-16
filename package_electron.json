@@ -1,0 +1,58 @@
+
+  {
+    "name": "vac_electron",
+    "version": "1.0.0",
+    "main": "main.js",
+    "scripts": {
+      "start": "electron .",
+      "build": "electron-packager . --platform=win32,linux --arch=x64 --out=dist --overwrite",
+      "build:win": "electron-packager . --platform=win32 --arch=x64 --out=dist --overwrite",
+      "build:linux": "electron-packager . --platform=linux --arch=x64 --out=dist --overwrite"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "description": "",
+    "devDependencies": {
+      "asar": "^3.2.0",
+      "electron": "^34.2.0",
+      "electron-builder": "^25.1.8",
+      "electron-packager": "^17.1.2",
+      "electron-rebuild": "^3.2.9"
+    },
+    "dependencies": {
+      "sqlite3": "^5.1.7"
+    },
+    "build": {
+      "appId": "com.example.vac",
+      "productName": "Vac",
+      "linux": {
+        "target": [
+          {
+            "target": "AppImage",
+            "arch": [
+              "x64"
+            ]
+          }
+        ]
+      },
+      "win": {
+        "target": [
+          {
+            "target": "nsis",
+            "arch": [
+              "x64"
+            ]
+          }
+        ]
+      },
+      "files": [
+        "**/*"
+      ],
+      "directories": {
+        "output": "dist"
+      }
+    }
+  }
+  
+
