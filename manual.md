@@ -11,3 +11,21 @@ git push  # Отправить на Github
 git pull && git add . && git commit -m "Проверка" && git push # одной командой
 
 gsave #alias для одной команды
+
+
+
+
+Настройка коротких команд alias
+
+# Откройте файл
+nano ~/.bashrc
+
+# Добавьте в конец:
+alias gsync='git pull && git add . && git commit -m "Update: $(date +"%Y-%m-%d %H:%M")" && git push'
+alias gsave='git add . && git commit -m "Save" && git push'
+alias gupdate='git pull'
+
+
+# Обновите настройки:
+bash
+source ~/.bashrc
