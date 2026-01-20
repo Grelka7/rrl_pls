@@ -4,6 +4,26 @@ body {
     padding: 0;
 }
 
+
+/* Специальные стили для поля ответственного за ТМЦ */
+.pass-bottom .pass-field:nth-child(2) .field-value {
+    text-align: left !important;
+    display: block !important;
+    width: 100% !important;
+    margin-left: 0 !important;
+    padding-left: 0 !important;
+    transform: translateX(0) !important;
+    position: relative !important;
+    left: 0 !important;
+}
+
+.pass-bottom .pass-field:nth-child(2) .pass-field-content {
+    text-align: left !important;
+    justify-content: flex-start !important;
+    padding-left: 0 !important;
+}
+
+
 @media print {
     @page {
         size: A4;
