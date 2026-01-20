@@ -1,4 +1,3 @@
-
 // Добавить глобальные стили для модальных окон
 const style = document.createElement('style');
 style.textContent = `
@@ -12,6 +11,15 @@ style.textContent = `
 
 `;
 document.head.appendChild(style);
+
+
+
+
+
+
+
+
+
 
 
 const { ipcRenderer } = require('electron');
@@ -87,14 +95,44 @@ async function loadNextPassNumber() {
 // Установка текущей даты
 function setCurrentDate() {
     const now = new Date();
+    
+    // Устанавливаем день и месяц (как было раньше - только системное время)
     document.querySelector('.date-value').textContent = now.getDate().toString().padStart(2, '0');
     document.querySelector('.month-value').textContent = (now.getMonth() + 1).toString().padStart(2, '0');
     
-    // Устанавливаем год
-    const year = now.getFullYear();
+    // Устанавливаем год - находим элемент с годом
     const dateParts = document.querySelectorAll('.date-part');
+    
     if (dateParts.length >= 3) {
-        dateParts[2].textContent = year + ' г.';
+        // Ищем элемент с годом (третья часть)
+        const yearElement = dateParts[2];
+        
+        // Проверяем, есть ли сохраненный год в localStorage
+        const savedYear = localStorage.getItem('form_year');
+        if (savedYear && savedYear.trim() !== '') {
+            // Используем сохраненный год
+            yearElement.textContent = savedYear + ' г.';
+            console.log('Год загружен из localStorage:', savedYear);
+        } else {
+            // Используем системный год
+            const currentYear = now.getFullYear();
+            yearElement.textContent = currentYear + ' г.';
+            console.log('Год установлен из системного времени:', currentYear);
+        }
+    } else {
+        // Если структура HTML другая, пытаемся найти год другим способом
+        const dateField = document.querySelector('.date-field');
+        if (dateField) {
+            const yearElements = dateField.querySelectorAll('div');
+            yearElements.forEach(element => {
+                if (element.textContent.includes('2025')) {
+                    // Заменяем 2025 на текущий год
+                    const currentYear = now.getFullYear();
+                    element.textContent = element.textContent.replace('2025', currentYear.toString());
+                    console.log('Год заменен с 2025 на:', currentYear);
+                }
+            });
+        }
     }
 }
 
@@ -1831,5 +1869,3 @@ async function saveCurrentPass() {
         throw error;
     }
 }
-
-
