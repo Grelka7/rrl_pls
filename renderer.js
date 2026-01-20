@@ -1,6 +1,4 @@
 
-
-
 // Добавить глобальные стили для модальных окон
 const style = document.createElement('style');
 style.textContent = `
@@ -14,15 +12,6 @@ style.textContent = `
 
 `;
 document.head.appendChild(style);
-
-
-
-
-
-
-
-
-
 
 
 const { ipcRenderer } = require('electron');
