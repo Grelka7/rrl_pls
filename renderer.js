@@ -806,7 +806,7 @@ function showDropdown(element, type, selector) {
         top: ${rect.bottom + 5}px;
         left: ${rect.left}px;
         width: ${Math.max(rect.width, 300)}px;
-        max-height: 100px;
+        max-height: 130px;
         overflow-y: auto;
         background: white;
         border: 1px solid #e0e0e0;
