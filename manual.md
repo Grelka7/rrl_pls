@@ -3,6 +3,7 @@
 ```bash
 
 git pull   # Получить свежие изменения с GitHub
+git pull origin main # Получить свежие изменения с GitHub
 git add .  # Добавить все новые и измененные файлы
 git commit -m "Проверка" # "Описание что сделали"
 git push  # Отправить на Github
@@ -12,7 +13,6 @@ git pull && git add . && git commit -m "Проверка" && git push # одно
 
 gsave #alias для одной команды
 
-СОхрани это епта
 
 
 Настройка коротких команд alias
