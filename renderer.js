@@ -12,18 +12,7 @@ style.textContent = `
 `;
 document.head.appendChild(style);
 
-
-
-
-
-
-
-
-
-
-
 const { ipcRenderer } = require('electron');
-
 let currentDictionary = '';
 let editItemId = null;
 let currentPassNumber = 1;
@@ -31,8 +20,7 @@ let modalHistory = [];
 
 // Инициализация при загрузке
 document.addEventListener('DOMContentLoaded', async () => {
-    console.log('DOM загружен, инициализируем...');
-    
+    console.log('DOM загружен, инициализируем...'); 
     try {
         // Ждем инициализации базы данных
         await new Promise(resolve => setTimeout(resolve, 500));
@@ -91,7 +79,6 @@ async function loadNextPassNumber() {
         document.querySelector('.pass-number').textContent = currentPassNumber;
     }
 }
-
 // Установка текущей даты
 function setCurrentDate() {
     const now = new Date();
