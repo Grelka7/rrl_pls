@@ -603,7 +603,7 @@ function initEventHandlers() {
         textarea.placeholder = '';
         textarea.style.cssText = `
             width: 100%;
-            height: 40mm;
+            height: 30mm;
             border: 1px solid #e0e0e0;
             border-radius: 4px;
             padding: 3mm;
@@ -628,7 +628,7 @@ function initEventHandlers() {
         
         // Для экрана увеличиваем размеры
         if (window.matchMedia('screen').matches) {
-            textarea.style.height = '68mm';
+            textarea.style.height = '63mm';
             textarea.style.padding = '5.1mm';
             textarea.style.fontSize = '11.628pt';
         }
@@ -801,12 +801,49 @@ function showDropdown(element, type, selector) {
     const rect = element.getBoundingClientRect();
     const dropdown = document.createElement('div');
     dropdown.className = 'dropdown-list';
+    
+    // Вычисляем высоту dropdown в зависимости от количества элементов
+    const itemHeight = 45; // примерная высота одного элемента
+    const maxDropdownHeight = 300;
+    const dropdownHeight = Math.min(items.length * itemHeight, maxDropdownHeight);
+    
+    // Определяем позицию сверху
+    let topPosition;
+    const windowHeight = window.innerHeight;
+    
+    if (type === 'responsible') {
+        // Для ответственных открываем по центру элемента
+        const desiredTop = rect.top + rect.height/2 - dropdownHeight/2;
+        
+        // Проверяем границы окна
+        if (desiredTop < 0) {
+            // Если не помещается сверху, прижимаем к верху
+            topPosition = '0px';
+        } else if (desiredTop + dropdownHeight > windowHeight) {
+            // Если не помещается снизу, прижимаем к низу
+            topPosition = `${windowHeight - dropdownHeight}px`;
+        } else {
+            // Иначе открываем по центру
+            topPosition = `${desiredTop}px`;
+        }
+    } else {
+        // Для остальных типов открываем снизу
+        if (rect.bottom + dropdownHeight > windowHeight) {
+            // Если не помещается снизу, открываем сверху
+            topPosition = `${rect.top - dropdownHeight}px`;
+        } else {
+            // Открываем под элементом
+            topPosition = `${rect.bottom - 1}px`;
+        }
+    }
+    
     dropdown.style.cssText = `
         position: fixed;
-        top: ${rect.bottom + 5}px;
+        top: ${topPosition};
         left: ${rect.left}px;
         width: ${Math.max(rect.width, 300)}px;
-        max-height: 130px;
+        max-height: ${maxDropdownHeight}px;
+        height: ${dropdownHeight}px;
         overflow-y: auto;
         background: white;
         border: 1px solid #e0e0e0;

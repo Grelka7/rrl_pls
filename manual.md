@@ -12,7 +12,7 @@ git pull && git add . && git commit -m "Проверка" && git push # одно
 
 gsave #alias для одной команды
 
-
+Что случилось?
 
 
 Настройка коротких команд alias
