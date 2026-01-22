@@ -30,6 +30,3 @@ alias gupdate='git pull'
 bash
 source ~/.bashrc
 
-
-
-Проверка
