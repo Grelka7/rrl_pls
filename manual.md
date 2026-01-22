@@ -29,3 +29,7 @@ alias gupdate='git pull'
 # Обновите настройки:
 bash
 source ~/.bashrc
+
+
+
+Проверка
