@@ -1,14 +1,61 @@
 // Добавить глобальные стили для модальных окон
 const style = document.createElement('style');
 style.textContent = `
- 
     .modal-content {
         max-width: calc(100% - 5px) !important;
         max-height: calc(100vh - 60px) !important;
         margin: auto !important;
         box-sizing: border-box !important;
     }
-
+    
+    /* Стили для табов форм */
+    .forms-tabs {
+        display: flex;
+        gap: 5px;
+        position: absolute;
+        top: 3.42mm;
+        right: 28mm;
+        z-index: 10;
+    }
+    
+    .form-tab {
+        width: 24px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #949494ff;
+        color: white;
+        border: none;
+        border-radius: 3px;
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: bold;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        transition: all 0.2s ease;
+    }
+    
+    .form-tab:hover {
+        background: #808080ff;
+    }
+    
+    .form-tab.active {
+        background: #667eea;
+    }
+    
+    /* Для экрана увеличиваем размеры */
+    @media screen {
+        .forms-tabs {
+            top: 5.814mm;
+            right: 38mm;
+        }
+        
+        .form-tab {
+            width: 32px;
+            height: 32px;
+            font-size: 14px;
+        }
+    }
 `;
 document.head.appendChild(style);
 
@@ -17,6 +64,22 @@ let currentDictionary = '';
 let editItemId = null;
 let currentPassNumber = 1;
 let modalHistory = [];
+
+// Хранение данных для двух форм
+let formsData = {
+    form1: {
+        id: 'form1',
+        active: true,
+        savedData: {},
+        passNumber: null
+    },
+    form2: {
+        id: 'form2',
+        active: false,
+        savedData: {},
+        passNumber: null
+    }
+};
 
 // Инициализация при загрузке
 document.addEventListener('DOMContentLoaded', async () => {
@@ -27,6 +90,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         
         // Загружаем следующий номер пропуска из базы данных
         await loadNextPassNumber();
+        
+        // Создаем табы для переключения между формами
+        createFormTabs();
         
         // Устанавливаем текущую дату (но сначала загружаем сохраненные значения)
         setCurrentDate();
@@ -47,6 +113,180 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 });
 
+// Создание табов для переключения между формами
+function createFormTabs() {
+    const formsTabs = document.createElement('div');
+    formsTabs.className = 'forms-tabs';
+    
+    const tab1 = document.createElement('button');
+    tab1.className = 'form-tab active';
+    tab1.textContent = '1';
+    tab1.title = 'Форма 1';
+    tab1.addEventListener('click', () => switchForm('form1'));
+    
+    const tab2 = document.createElement('button');
+    tab2.className = 'form-tab';
+    tab2.textContent = '2';
+    tab2.title = 'Форма 2';
+    tab2.addEventListener('click', () => switchForm('form2'));
+    
+    formsTabs.appendChild(tab1);
+    formsTabs.appendChild(tab2);
+    
+    document.querySelector('.pass-container').appendChild(formsTabs);
+}
+
+// Переключение между формами
+function switchForm(formId) {
+    if (!formsData[formId]) return;
+    
+    // Сохраняем текущую активную форму
+    saveCurrentFormData();
+    
+    // Обновляем состояние табов
+    document.querySelectorAll('.form-tab').forEach(tab => {
+        tab.classList.remove('active');
+    });
+    document.querySelector(`.form-tab:nth-child(${formId === 'form1' ? 1 : 2})`).classList.add('active');
+    
+    // Обновляем активную форму
+    formsData.form1.active = (formId === 'form1');
+    formsData.form2.active = (formId === 'form2');
+    
+    // Загружаем данные выбранной формы
+    loadFormDataToUI(formId);
+}
+
+// Сохранение данных текущей активной формы
+function saveCurrentFormData() {
+    const activeForm = formsData.form1.active ? 'form1' : 'form2';
+    console.log('Сохранение данных для формы:', activeForm);
+    
+    const formData = {
+        // Предъявитель
+        presenter: document.querySelector('.presenter-field .field-value')?.textContent.trim() || '',
+        
+        // Организация
+        organization: document.querySelector('.organization-field .field-value')?.textContent.trim() || '',
+        
+        // Место доставки
+        destination: document.querySelector('.destination-field .field-value')?.textContent.trim() || '',
+        
+        // Транспорт
+        vehicleField: document.querySelector('.pass-top .pass-field:nth-child(5) .field-value') || 
+                     document.querySelector('[data-field-id="vehicle-field"]'),
+        vehicle: document.querySelector('.pass-top .pass-field:nth-child(5) .field-value')?.textContent.trim() || '',
+        
+        // Ответственный за ТМЦ
+        responsible: document.querySelector('.pass-bottom .pass-field:nth-child(2) .field-value')?.textContent.trim() || '',
+        
+        // Количество мест
+        quantity: document.querySelector('.pass-bottom .pass-field:first-child .field-value')?.textContent.trim() || '',
+        
+        // Разрешение
+        permissionSpan: document.querySelector('.pass-bottom .pass-field:nth-child(3) .pass-field-content span'),
+        permission: document.querySelector('.pass-bottom .pass-field:nth-child(3) .pass-field-content span')?.textContent.trim() || 'вывоз',
+        
+        // ТМЦ
+        tmcTextarea: document.querySelector('.tmc-textarea'),
+        tmc: document.querySelector('.tmc-textarea')?.value.trim() || '',
+        
+        // Дата
+        dateDay: document.querySelector('.date-value')?.textContent.trim() || '',
+        dateMonth: document.querySelector('.month-value')?.textContent.trim() || '',
+        
+        // Год
+        dateYear: (() => {
+            const dateParts = document.querySelectorAll('.date-part');
+            if (dateParts.length >= 3) {
+                return dateParts[2].textContent.replace(' г.', '').trim();
+            }
+            return new Date().getFullYear().toString();
+        })()
+    };
+    
+    formsData[activeForm].savedData = formData;
+    
+    // Также сохраняем в localStorage для восстановления
+    localStorage.setItem(`form_${activeForm}_data`, JSON.stringify(formData));
+}
+
+// Загрузка данных формы в UI
+function loadFormDataToUI(formId) {
+    const formData = formsData[formId].savedData;
+    
+    // Восстанавливаем номер пропуска для этой формы
+    const passNumberElement = document.querySelector('.pass-number');
+    if (formsData[formId].passNumber) {
+        passNumberElement.textContent = formsData[formId].passNumber;
+    }
+    
+    // Предъявитель
+    const presenterField = document.querySelector('.presenter-field .field-value');
+    if (presenterField) presenterField.textContent = formData.presenter || '';
+    
+    // Организация
+    const organizationField = document.querySelector('.organization-field .field-value');
+    if (organizationField) organizationField.textContent = formData.organization || '';
+    
+    // Место доставки
+    const destinationField = document.querySelector('.destination-field .field-value');
+    if (destinationField) destinationField.textContent = formData.destination || '';
+    
+    // Транспорт
+    const vehicleField = document.querySelector('.pass-top .pass-field:nth-child(5) .field-value');
+    if (vehicleField) vehicleField.textContent = formData.vehicle || '';
+    
+    // Ответственный за ТМЦ
+    const responsibleField = document.querySelector('.pass-bottom .pass-field:nth-child(2) .field-value');
+    if (responsibleField) responsibleField.textContent = formData.responsible || '';
+    
+    // Количество мест
+    const quantityField = document.querySelector('.pass-bottom .pass-field:first-child .field-value');
+    if (quantityField) quantityField.textContent = formData.quantity || '';
+    
+    // Разрешение
+    const permissionField = document.querySelector('.pass-bottom .pass-field:nth-child(3) .pass-field-content');
+    if (permissionField && formData.permission) {
+        permissionField.innerHTML = `Разрешён <span style="margin: 0 10mm;">${formData.permission}</span>`;
+        
+        // Восстанавливаем обработчик клика
+        const span = permissionField.querySelector('span');
+        if (span) {
+            span.style.cursor = 'pointer';
+            span.title = 'Нажмите для выбора разрешения';
+            span.addEventListener('click', (e) => {
+                showPermissionDropdown(e.target);
+            });
+        }
+    }
+    
+    // ТМЦ
+    const tmcTextarea = document.querySelector('.tmc-textarea');
+    if (tmcTextarea) {
+        tmcTextarea.value = formData.tmc || '';
+    }
+    
+    // Дата
+    const dateValue = document.querySelector('.date-value');
+    if (dateValue && formData.dateDay) {
+        dateValue.textContent = formData.dateDay;
+    }
+    
+    const monthValue = document.querySelector('.month-value');
+    if (monthValue && formData.dateMonth) {
+        monthValue.textContent = formData.dateMonth;
+    }
+    
+    // Год
+    const dateParts = document.querySelectorAll('.date-part');
+    if (dateParts.length >= 3 && formData.dateYear) {
+        dateParts[2].textContent = formData.dateYear + ' г.';
+    }
+    
+    console.log('Данные формы', formId, 'загружены в UI');
+}
+
 // Загрузка следующего номера пропуска
 async function loadNextPassNumber() {
     try {
@@ -62,7 +302,11 @@ async function loadNextPassNumber() {
             console.log('Используем номер пропуска по умолчанию:', currentPassNumber);
         }
         
-        // Обновляем номер на экране
+        // Устанавливаем номер для первой формы
+        formsData.form1.passNumber = currentPassNumber;
+        formsData.form2.passNumber = currentPassNumber + 1;
+        
+        // Обновляем номер на экране (для активной формы)
         document.querySelector('.pass-number').textContent = currentPassNumber;
         
     } catch (error) {
@@ -76,9 +320,15 @@ async function loadNextPassNumber() {
             currentPassNumber = 1;
             console.log('Используем номер по умолчанию:', currentPassNumber);
         }
+        
+        // Устанавливаем номера для форм
+        formsData.form1.passNumber = currentPassNumber;
+        formsData.form2.passNumber = currentPassNumber + 1;
+        
         document.querySelector('.pass-number').textContent = currentPassNumber;
     }
 }
+
 // Установка текущей даты
 function setCurrentDate() {
     const now = new Date();
@@ -180,88 +430,24 @@ function loadFormData() {
     console.log('Загрузка сохраненных данных формы...');
     
     try {
-        // Предъявитель
-        const savedPresenter = localStorage.getItem('form_presenter');
-        if (savedPresenter && savedPresenter.trim() !== '') {
-            const presenterField = document.querySelector('.presenter-field .field-value');
-            if (presenterField) presenterField.textContent = savedPresenter;
+        // Загружаем сохраненные данные для обеих форм
+        const form1Data = localStorage.getItem('form_form1_data');
+        const form2Data = localStorage.getItem('form_form2_data');
+        
+        if (form1Data) {
+            formsData.form1.savedData = JSON.parse(form1Data);
+            console.log('Данные формы 1 загружены из localStorage');
         }
         
-        // Организация
-        const savedOrganization = localStorage.getItem('form_organization');
-        if (savedOrganization && savedOrganization.trim() !== '') {
-            const organizationField = document.querySelector('.organization-field .field-value');
-            if (organizationField) organizationField.textContent = savedOrganization;
+        if (form2Data) {
+            formsData.form2.savedData = JSON.parse(form2Data);
+            console.log('Данные формы 2 загружены из localStorage');
         }
         
-        // Место доставки
-        const savedDestination = localStorage.getItem('form_destination');
-        if (savedDestination && savedDestination.trim() !== '') {
-            const destinationField = document.querySelector('.destination-field .field-value');
-            if (destinationField) destinationField.textContent = savedDestination;
-        }
+        // Загружаем текущую активную форму в UI
+        const activeForm = formsData.form1.active ? 'form1' : 'form2';
+        loadFormDataToUI(activeForm);
         
-        // Транспорт (марка, гос.номер ТС)
-        const savedVehicle = localStorage.getItem('form_vehicle');
-        if (savedVehicle && savedVehicle.trim() !== '') {
-            const vehicleField = document.querySelector('.pass-top .pass-field:nth-child(5) .field-value');
-            if (vehicleField) vehicleField.textContent = savedVehicle;
-        }
-        
-        // Ответственный за ТМЦ
-        const savedResponsible = localStorage.getItem('form_responsible');
-        if (savedResponsible && savedResponsible.trim() !== '') {
-            const responsibleField = document.querySelector('.pass-bottom .pass-field:nth-child(2) .field-value');
-            if (responsibleField) responsibleField.textContent = savedResponsible;
-        }
-        
-        // Количество мест
-        const savedQuantity = localStorage.getItem('form_quantity');
-        if (savedQuantity && savedQuantity.trim() !== '') {
-            const quantityField = document.querySelector('.pass-bottom .pass-field:first-child .field-value');
-            if (quantityField) quantityField.textContent = savedQuantity;
-        } else if (quantityField) {
-            // Устанавливаем значение по умолчанию только если нет сохраненного
-            quantityField.textContent = '';
-        }
-        
-        // Разрешение
-        const savedPermission = localStorage.getItem('form_permission');
-        if (savedPermission && savedPermission.trim() !== '') {
-            const permissionField = document.querySelector('.pass-bottom .pass-field:nth-child(3) .pass-field-content');
-            if (permissionField) {
-                permissionField.innerHTML = `Разрешён <span style="margin: 0 10mm;">${savedPermission}</span>`;
-                
-                // Восстанавливаем обработчик клика
-                const span = permissionField.querySelector('span');
-                if (span) {
-                    span.style.cursor = 'pointer';
-                    span.title = 'Нажмите для выбора разрешения';
-                    span.addEventListener('click', (e) => {
-                        showPermissionDropdown(e.target);
-                    });
-                }
-            }
-        }
-        
-        // ТМЦ
-        const savedTmc = localStorage.getItem('tmc_content');
-        if (savedTmc && savedTmc.trim() !== '') {
-            const tmcTextarea = document.querySelector('.tmc-textarea');
-            if (tmcTextarea) {
-                tmcTextarea.value = savedTmc;
-            } else {
-                // Если текстовое поле еще не создано, сохраняем значение для последующей установки
-                setTimeout(() => {
-                    const delayedTmcTextarea = document.querySelector('.tmc-textarea');
-                    if (delayedTmcTextarea) {
-                        delayedTmcTextarea.value = savedTmc;
-                    }
-                }, 100);
-            }
-        }
-        
-        console.log('Данные формы загружены из localStorage');
     } catch (error) {
         console.error('Ошибка загрузки данных формы:', error);
     }
@@ -272,72 +458,8 @@ function saveFormData() {
     console.log('Сохранение данных формы...');
     
     try {
-        // Предъявитель
-        const presenterField = document.querySelector('.presenter-field .field-value');
-        if (presenterField && presenterField.textContent.trim() !== '') {
-            localStorage.setItem('form_presenter', presenterField.textContent.trim());
-        }
-        
-        // Организация
-        const organizationField = document.querySelector('.organization-field .field-value');
-        if (organizationField && organizationField.textContent.trim() !== '') {
-            localStorage.setItem('form_organization', organizationField.textContent.trim());
-        }
-        
-        // Место доставки
-        const destinationField = document.querySelector('.destination-field .field-value');
-        if (destinationField && destinationField.textContent.trim() !== '') {
-            localStorage.setItem('form_destination', destinationField.textContent.trim());
-        }
-        
-        // Транспорт (марка, гос.номер ТС)
-        const vehicleField = document.querySelector('.pass-top .pass-field:nth-child(5) .field-value');
-        if (vehicleField && vehicleField.textContent.trim() !== '') {
-            localStorage.setItem('form_vehicle', vehicleField.textContent.trim());
-        }
-        
-        // Ответственный за ТМЦ
-        const responsibleField = document.querySelector('.pass-bottom .pass-field:nth-child(2) .field-value');
-        if (responsibleField && responsibleField.textContent.trim() !== '') {
-            localStorage.setItem('form_responsible', responsibleField.textContent.trim());
-        }
-        
-        // Количество мест
-        const quantityField = document.querySelector('.pass-bottom .pass-field:first-child .field-value');
-        if (quantityField && quantityField.textContent.trim() !== '') {
-            localStorage.setItem('form_quantity', quantityField.textContent.trim());
-        }
-        
-        // Разрешение
-        const permissionSpan = document.querySelector('.pass-bottom .pass-field:nth-child(3) .pass-field-content span');
-        if (permissionSpan && permissionSpan.textContent.trim() !== '') {
-            localStorage.setItem('form_permission', permissionSpan.textContent.trim());
-        }
-        
-        // ТМЦ
-        const tmcTextarea = document.querySelector('.tmc-textarea');
-        if (tmcTextarea) {
-            localStorage.setItem('tmc_content', tmcTextarea.value.trim());
-        }
-        
-        // Сохраняем дату, месяц и год
-        const dateValue = document.querySelector('.date-value');
-        if (dateValue) {
-            localStorage.setItem('form_date', dateValue.textContent.trim());
-        }
-        
-        const monthValue = document.querySelector('.month-value');
-        if (monthValue) {
-            localStorage.setItem('form_month', monthValue.textContent.trim());
-        }
-        
-        const dateParts = document.querySelectorAll('.date-part');
-        if (dateParts.length >= 3) {
-            const yearText = dateParts[2].textContent.replace(' г.', '').trim();
-            if (yearText) {
-                localStorage.setItem('form_year', yearText);
-            }
-        }
+        // Сохраняем данные текущей активной формы
+        saveCurrentFormData();
         
         console.log('Данные формы сохранены в localStorage');
     } catch (error) {
@@ -349,7 +471,7 @@ function saveFormData() {
 function initEventHandlers() {
     console.log('Инициализация обработчиков событий...');
     
-    // Кнопка меню (три палочки) - БЕЗ ИЗМЕНЕНИЙ
+    // Кнопка меню (три палочки)
     const menuBtn = document.createElement('button');
     menuBtn.className = 'menu-btn';
     menuBtn.innerHTML = '☰';
@@ -373,7 +495,6 @@ function initEventHandlers() {
         justify-content: center;
         box-shadow: 0 1px 3px rgba(0,0,0,0.2);
     `;
-    
 
     // Для экрана увеличиваем размеры
     if (window.matchMedia('screen').matches) {
@@ -541,36 +662,74 @@ function initEventHandlers() {
             console.log('Начало процесса печати...');
             
             try {
-                // 1. Сохраняем текущий пропуск с текущим номером
-                console.log('Сохранение пропуска №', currentPassNumber, '...');
-                await saveCurrentPass();
+                // 1. Сохраняем данные текущей активной формы
+                saveCurrentFormData();
                 
-                // 2. Обновляем номер пропуска в базе данных для следующего использования
-                console.log('Обновление номера пропуска в базе на:', currentPassNumber);
-                await ipcRenderer.invoke('database:updatePassNumber', currentPassNumber);
+                // 2. Определяем, какие формы нужно печатать
+                const formsToPrint = [];
+                const form1HasData = Object.values(formsData.form1.savedData).some(value => value && value.toString().trim() !== '');
+                const form2HasData = Object.values(formsData.form2.savedData).some(value => value && value.toString().trim() !== '');
                 
-                // 3. Увеличиваем номер пропуска для следующего использования
-                const nextNumber = currentPassNumber + 1;
+                if (form1HasData) {
+                    formsToPrint.push('form1');
+                }
+                if (form2HasData) {
+                    formsToPrint.push('form2');
+                }
+                
+                if (formsToPrint.length === 0) {
+                    alert('Нет данных для печати. Заполните хотя бы одну форму.');
+                    return;
+                }
+                
+                console.log('Будут напечатаны формы:', formsToPrint);
+                
+                // 3. Сохраняем все пропуска и обновляем номера
+                let lastPassNumber = currentPassNumber;
+                
+                for (const formId of formsToPrint) {
+                    const formData = formsData[formId];
+                    
+                    // Если у формы нет номера пропуска, назначаем его
+                    if (!formData.passNumber) {
+                        formData.passNumber = lastPassNumber;
+                        lastPassNumber++;
+                    }
+                    
+                    // Сохраняем пропуск в базу данных
+                    await savePassToDatabase(formId, formData);
+                    
+                    console.log(`Пропуск формы ${formId} сохранен с номером:`, formData.passNumber);
+                }
+                
+                // 4. Обновляем основной номер пропуска для следующих раз
+                const nextNumber = lastPassNumber;
                 console.log('Следующий номер пропуска будет:', nextNumber);
                 
-                // 4. Обновляем номер на экране
-                document.querySelector('.pass-number').textContent = nextNumber;
+                // 5. Обновляем номер в базе данных
+                await ipcRenderer.invoke('database:updatePassNumber', nextNumber - 1);
                 
-                // 5. Сохраняем новый номер в переменную
+                // 6. Обновляем номера на экране
                 currentPassNumber = nextNumber;
+                formsData.form1.passNumber = nextNumber;
+                formsData.form2.passNumber = nextNumber + 1;
                 
-                // 6. Сохраняем номер пропуска в localStorage для восстановления при перезагрузке
+                // Обновляем номер на экране для активной формы
+                const activeForm = formsData.form1.active ? 'form1' : 'form2';
+                document.querySelector('.pass-number').textContent = formsData[activeForm].passNumber;
+                
+                // 7. Сохраняем номер пропуска в localStorage
                 localStorage.setItem('lastPassNumber', currentPassNumber);
                 
-                // 7. Выполняем печать
+                // 8. Выполняем печать
                 console.log('Запуск печати...');
                 window.print();
                 
-                console.log('Процесс печати завершен успешно. Номер пропуска обновлен.');
+                console.log('Процесс печати завершен успешно. Напечатано форм:', formsToPrint.length);
                 
             } catch (error) {
                 console.error('Ошибка при печати:', error);
-                alert('Ошибка при сохранении пропуска: ' + error.message);
+                alert('Ошибка при печати: ' + error.message);
             }
         });
     }
@@ -620,17 +779,19 @@ function initEventHandlers() {
             textarea.style.fontSize = '11.628pt';
         }
         
-        // Загружаем сохраненное значение из localStorage (уже должно быть загружено в loadFormData)
-        const savedTmc = localStorage.getItem('tmc_content');
-        if (savedTmc && savedTmc.trim() !== '') {
-            textarea.value = savedTmc;
+        // Загружаем сохраненное значение для активной формы
+        const activeForm = formsData.form1.active ? 'form1' : 'form2';
+        if (formsData[activeForm].savedData.tmc) {
+            textarea.value = formsData[activeForm].savedData.tmc;
         } else {
             textarea.value = '';
         }
         
         textarea.addEventListener('input', (e) => {
-            // Сохраняем в localStorage при каждом вводе
-            localStorage.setItem('tmc_content', e.target.value);
+            // Сохраняем в данные формы
+            const activeForm = formsData.form1.active ? 'form1' : 'form2';
+            formsData[activeForm].savedData.tmc = e.target.value;
+            saveFormData();
         });
         
         tmcContent.appendChild(textarea);
@@ -645,43 +806,34 @@ function initEventHandlers() {
         }
     });
     
-    // Также сохраняем при изменении через выпадающие списки
-    document.addEventListener('DOMSubtreeModified', (e) => {
-        // Проверяем, изменились ли поля со значениями
-        const fieldValues = document.querySelectorAll('.field-value');
-        fieldValues.forEach(field => {
-            if (field.textContent && field.textContent.trim() !== '') {
-                // Проверяем, есть ли этот элемент в localStorage
-                const fieldId = getFieldId(field);
-                if (fieldId) {
-                    const currentValue = field.textContent.trim();
-                    const savedValue = localStorage.getItem(fieldId);
-                    if (currentValue !== savedValue) {
-                        saveFormData();
-                    }
-                }
-            }
-        });
-    });
-    
     console.log('Обработчики событий инициализированы');
 }
 
-// Функция для получения ID поля
-function getFieldId(field) {
-    const parent = field.closest('.pass-field');
-    if (parent.classList.contains('presenter-field')) return 'form_presenter';
-    if (parent.classList.contains('organization-field')) return 'form_organization';
-    if (parent.classList.contains('destination-field')) return 'form_destination';
+// Сохранение пропуска в базу данных
+async function savePassToDatabase(formId, formData) {
+    const data = formData.savedData;
     
-    const label = parent.querySelector('.field-label');
-    if (label) {
-        if (label.textContent.includes('Марка, гос. номер ТС')) return 'form_vehicle';
-        if (label.textContent.includes('Подпись ответственного')) return 'form_responsible';
-        if (label.textContent.includes('Количество мест')) return 'form_quantity';
-    }
+    const passData = {
+        pass_number: formData.passNumber,
+        presenter: data.presenter || '',
+        organization: data.organization || '',
+        destination: data.destination || '',
+        vehicle: data.vehicle || '',
+        responsible: data.responsible || '',
+        tmc_name: data.tmc || '',
+        quantity: data.quantity || '',
+        permission: data.permission || 'вывоз',
+        date_day: data.dateDay || '',
+        date_month: data.dateMonth || '',
+        date_year: data.dateYear || new Date().getFullYear().toString()
+    };
     
-    return null;
+    console.log(`Сохранение пропуска формы ${formId} №${formData.passNumber}:`, passData);
+    
+    const result = await ipcRenderer.invoke('database:savePass', passData);
+    console.log(`Пропуск формы ${formId} сохранен в базу данных с ID:`, result?.id);
+    
+    return result;
 }
 
 // Показать выпадающий список для разрешений
@@ -737,7 +889,11 @@ function showPermissionDropdown(element) {
             console.log('Выбрано разрешение:', permission);
             element.textContent = permission;
             dropdown.remove();
-            saveFormData(); // Сохраняем выбор разрешения
+            
+            // Сохраняем выбор разрешения
+            const activeForm = formsData.form1.active ? 'form1' : 'form2';
+            formsData[activeForm].savedData.permission = permission;
+            saveFormData();
             
             // Обновляем структуру поля разрешения
             const permissionField = document.querySelector('.pass-bottom .pass-field:nth-child(3) .pass-field-content');
@@ -757,7 +913,6 @@ function showPermissionDropdown(element) {
         
         dropdown.appendChild(div);
     });
-    
     
     document.body.appendChild(dropdown);
     
@@ -790,7 +945,7 @@ function showDropdown(element, type, selector) {
     dropdown.className = 'dropdown-list';
     
     // Вычисляем высоту dropdown в зависимости от количества элементов
-    const itemHeight = 45; // примерная высота одного элемента
+    const itemHeight = 45;
     const maxDropdownHeight = 300;
     const dropdownHeight = Math.min(items.length * itemHeight, maxDropdownHeight);
     
@@ -799,27 +954,19 @@ function showDropdown(element, type, selector) {
     const windowHeight = window.innerHeight;
     
     if (type === 'responsible') {
-        // Для ответственных открываем по центру элемента
         const desiredTop = rect.top + rect.height/2 - dropdownHeight/2;
         
-        // Проверяем границы окна
         if (desiredTop < 0) {
-            // Если не помещается сверху, прижимаем к верху
             topPosition = '0px';
         } else if (desiredTop + dropdownHeight > windowHeight) {
-            // Если не помещается снизу, прижимаем к низу
             topPosition = `${windowHeight - dropdownHeight}px`;
         } else {
-            // Иначе открываем по центру
             topPosition = `${desiredTop}px`;
         }
     } else {
-        // Для остальных типов открываем снизу
         if (rect.bottom + dropdownHeight > windowHeight) {
-            // Если не помещается снизу, открываем сверху
             topPosition = `${rect.top - dropdownHeight}px`;
         } else {
-            // Открываем под элементом
             topPosition = `${rect.bottom - 1}px`;
         }
     }
@@ -894,11 +1041,25 @@ function showDropdown(element, type, selector) {
             
             if (targetElement) {
                 targetElement.textContent = displayText;
-                saveFormData(); // Сохраняем выбор
+                
+                // Сохраняем выбор в данные формы
+                const activeForm = formsData.form1.active ? 'form1' : 'form2';
+                const fieldType = getFieldTypeFromSelector(selector);
+                if (fieldType) {
+                    formsData[activeForm].savedData[fieldType] = displayText;
+                }
+                saveFormData();
             } else {
                 console.error('Не удалось найти элемент с селектором:', selector);
                 element.textContent = displayText;
-                saveFormData(); // Сохраняем выбор
+                
+                // Сохраняем выбор в данные формы
+                const activeForm = formsData.form1.active ? 'form1' : 'form2';
+                const fieldType = getFieldTypeFromSelector(selector);
+                if (fieldType) {
+                    formsData[activeForm].savedData[fieldType] = displayText;
+                }
+                saveFormData();
             }
             
             dropdown.remove();
@@ -907,7 +1068,6 @@ function showDropdown(element, type, selector) {
         dropdown.appendChild(div);
     });
     
-
     document.body.appendChild(dropdown);
     
     setTimeout(() => {
@@ -919,6 +1079,16 @@ function showDropdown(element, type, selector) {
         };
         document.addEventListener('click', closeHandler);
     }, 0);
+}
+
+// Определить тип поля по селектору
+function getFieldTypeFromSelector(selector) {
+    if (selector.includes('presenter')) return 'presenter';
+    if (selector.includes('organization')) return 'organization';
+    if (selector.includes('destination')) return 'destination';
+    if (selector.includes('vehicle-field')) return 'vehicle';
+    if (selector.includes('responsible')) return 'responsible';
+    return null;
 }
 
 // Получить элементы по типу
@@ -950,6 +1120,10 @@ function updateQuantity(element) {
     if (!value) {
         element.textContent = '';
     }
+    
+    // Сохраняем в данные формы
+    const activeForm = formsData.form1.active ? 'form1' : 'form2';
+    formsData[activeForm].savedData.quantity = value;
 }
 
 // Обновить день даты
@@ -963,6 +1137,10 @@ function updateDateDay(element) {
         value = value.padStart(2, '0');
     }
     element.textContent = value;
+    
+    // Сохраняем в данные формы
+    const activeForm = formsData.form1.active ? 'form1' : 'form2';
+    formsData[activeForm].savedData.dateDay = value;
 }
 
 // Обновить месяц даты
@@ -976,6 +1154,10 @@ function updateDateMonth(element) {
         value = value.padStart(2, '0');
     }
     element.textContent = value;
+    
+    // Сохраняем в данные формы
+    const activeForm = formsData.form1.active ? 'form1' : 'form2';
+    formsData[activeForm].savedData.dateMonth = value;
 }
 
 // Обновить год даты
@@ -993,12 +1175,16 @@ function updateDateYear(element) {
     }
     
     element.textContent = value + ' г.';
+    
+    // Сохраняем в данные формы
+    const activeForm = formsData.form1.active ? 'form1' : 'form2';
+    formsData[activeForm].savedData.dateYear = value;
 }
 
-// Остальные функции (showMenu, createModal, closeModal, showDictionary, getPlaceholderForType, 
-// getHintForType, loadDictionaryItems, addDictionaryItem, editDictionaryItem, 
-// updateDictionaryItem, deleteDictionaryItem, saveCurrentPass) остаются без изменений
-// Они уже были предоставлены в предыдущем коде
+// Остальные функции остаются без изменений (showMenu, createModal, closeModal, 
+// showDictionary, getPlaceholderForType, getHintForType, loadDictionaryItems, 
+// addDictionaryItem, editDictionaryItem, updateDictionaryItem, deleteDictionaryItem)
+// Они используются для работы со справочниками и остаются прежними
 
 // Показать меню справочников
 function showMenu(type) {
@@ -1462,10 +1648,10 @@ window.loadDictionaryItems = async function(type) {
                 border-bottom: 1px solid #f5f5f5;
                 display: flex;
                 justify-content: space-between;
-                align-items: flex-start; /* Изменили на flex-start для многострочного текста */
+                align-items: flex-start;
                 transition: all 0.2s ease;
                 background: ${index % 2 === 0 ? '#fafafa' : 'white'};
-                min-height: 32px; /* Увеличили минимальную высоту для переноса */
+                min-height: 32px;
             `;
             
             div.addEventListener('mouseenter', () => {
@@ -1503,14 +1689,14 @@ window.loadDictionaryItems = async function(type) {
                     font-size: 14px; 
                     color: #333; 
                     line-height: 1.3;
-                    padding: 2px 5px 2px 0; /* Убрали правый padding, добавили вертикальный */
+                    padding: 2px 5px 2px 0;
                     text-align: left;
                     word-wrap: break-word;
                     word-break: break-word;
                     overflow-wrap: break-word;
                     white-space: normal;
                     min-height: 24px;
-                    max-width: calc(100% - 60px); /* Ограничиваем ширину текста */
+                    max-width: calc(100% - 60px);
                     box-sizing: border-box;
                 ">
                     ${displayText}
@@ -1522,7 +1708,7 @@ window.loadDictionaryItems = async function(type) {
                     flex-shrink: 0;
                     align-items: center;
                     justify-content: flex-end;
-                    margin-left: auto; /* Сдвигаем кнопки вправо */
+                    margin-left: auto;
                 ">
                     <button class="edit-dict-item-btn" data-id="${item.id}" data-text="${text.replace(/"/g, '&quot;')}" style="
                         width: 22px;
@@ -1659,7 +1845,6 @@ window.addDictionaryItem = async function() {
         input.value = '';
         input.focus();
         
-        // Плавная анимация успешного добавления
         input.style.borderColor = '#43e97b';
         input.style.boxShadow = '0 0 0 2px rgba(67, 233, 123, 0.1)';
         setTimeout(() => {
@@ -1781,7 +1966,6 @@ window.updateDictionaryItem = async function() {
         addBtn.style.display = 'block';
         updateBtn.style.display = 'none';
         
-        // Плавная анимация успешного обновления
         input.style.borderColor = '#43e97b';
         input.style.boxShadow = '0 0 0 2px rgba(67, 233, 123, 0.1)';
         setTimeout(() => {
@@ -1827,69 +2011,5 @@ window.deleteDictionaryItem = async function(id) {
     } catch (error) {
         console.error('Ошибка удаления:', error);
         alert('Ошибка удаления: ' + error.message);
-    }
-}
-
-// Сохранить текущий пропуск
-async function saveCurrentPass() {
-    console.log('Сохранение текущего пропуска №', currentPassNumber, '...');
-    
-    try {
-        // Получаем все данные с формы
-        const presenter = document.querySelector('.presenter-field .field-value')?.textContent || '';
-        const organization = document.querySelector('.organization-field .field-value')?.textContent || '';
-        const destination = document.querySelector('.destination-field .field-value')?.textContent || '';
-        const vehicleField = document.querySelector('.pass-top .pass-field:nth-child(5) .field-value') || 
-                           document.querySelector('[data-field-id="vehicle-field"]');
-        const vehicle = vehicleField ? vehicleField.textContent : '';
-        const responsible = document.querySelector('.pass-bottom .pass-field:nth-child(2) .field-value')?.textContent || '';
-        const tmcTextarea = document.querySelector('.tmc-textarea');
-        const tmcName = tmcTextarea ? tmcTextarea.value : '';
-        const quantity = document.querySelector('.pass-bottom .pass-field:first-child .field-value')?.textContent || '';
-        
-        // Получаем разрешение (внос/вынос/ввоз/вывоз)
-        const permissionField = document.querySelector('.pass-bottom .pass-field:nth-child(3) .pass-field-content span');
-        const permission = permissionField ? permissionField.textContent.trim() : 'вывоз';
-        
-        // Получаем дату
-        const dateDay = document.querySelector('.date-value')?.textContent || '';
-        const dateMonth = document.querySelector('.month-value')?.textContent || '';
-        
-        // Получаем год (последняя часть даты)
-        let dateYear = new Date().getFullYear().toString();
-        const dateParts = document.querySelectorAll('.date-part');
-        if (dateParts.length >= 3) {
-            const yearText = dateParts[2].textContent.replace(' г.', '').trim();
-            if (yearText) {
-                dateYear = yearText;
-            }
-        }
-        
-        const passData = {
-            pass_number: currentPassNumber,
-            presenter: presenter,
-            organization: organization,
-            destination: destination,
-            vehicle: vehicle,
-            responsible: responsible,
-            tmc_name: tmcName,
-            quantity: quantity,
-            permission: permission,
-            date_day: dateDay,
-            date_month: dateMonth,
-            date_year: dateYear
-        };
-        
-        console.log('Данные для сохранения пропуска №', currentPassNumber, ':', passData);
-        
-        // Сохраняем пропуск в базу данных
-        const result = await ipcRenderer.invoke('database:savePass', passData);
-        console.log('Пропуск сохранен в базу данных с ID:', result?.id);
-        
-        return true;
-        
-    } catch (error) {
-        console.error('Ошибка сохранения пропуска:', error);
-        throw error;
     }
 }
