@@ -30,3 +30,10 @@ alias gupdate='git pull'
 # Обновите настройки:
 bash
 source ~/.bashrc
+
+
+```bash
+vnc-start      # Запустить VNC
+vnc-stop       # Остановить VNC
+vnc-restart    # Перезапустить VNC
+vnc-status     # Проверить статус
