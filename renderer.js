@@ -21,6 +21,16 @@ let modalHistory = [];
 // Инициализация при загрузке
 document.addEventListener('DOMContentLoaded', async () => {
     console.log('DOM загружен, инициализируем...'); 
+    
+    // Логируем текущие данные в localStorage для отладки
+    console.log('Текущие данные в localStorage:');
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key.startsWith('form_') || key.includes('permission') || key.includes('pass')) {
+            console.log(`${key}: ${localStorage.getItem(key)}`);
+        }
+    }
+    
     try {
         // Ждем инициализации базы данных
         await new Promise(resolve => setTimeout(resolve, 500));
@@ -36,6 +46,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         
         // Загружаем сохраненные значения формы из localStorage
         loadFormData();
+        
+        // Инициализируем поле разрешения (ВАЖНО!)
+        initPermissionField();
         
         // Инициализируем обработчики событий
         initEventHandlers();
@@ -79,6 +92,7 @@ async function loadNextPassNumber() {
         document.querySelector('.pass-number').textContent = currentPassNumber;
     }
 }
+
 // Установка текущей даты
 function setCurrentDate() {
     const now = new Date();
@@ -225,25 +239,6 @@ function loadFormData() {
             quantityField.textContent = '';
         }
         
-        // Разрешение
-        const savedPermission = localStorage.getItem('form_permission');
-        if (savedPermission && savedPermission.trim() !== '') {
-            const permissionField = document.querySelector('.pass-bottom .pass-field:nth-child(3) .pass-field-content');
-            if (permissionField) {
-                permissionField.innerHTML = `Разрешён <span style="margin: 0 10mm;">${savedPermission}</span>`;
-                
-                // Восстанавливаем обработчик клика
-                const span = permissionField.querySelector('span');
-                if (span) {
-                    span.style.cursor = 'pointer';
-                    span.title = 'Нажмите для выбора разрешения';
-                    span.addEventListener('click', (e) => {
-                        showPermissionDropdown(e.target);
-                    });
-                }
-            }
-        }
-        
         // ТМЦ
         const savedTmc = localStorage.getItem('tmc_content');
         if (savedTmc && savedTmc.trim() !== '') {
@@ -265,6 +260,44 @@ function loadFormData() {
     } catch (error) {
         console.error('Ошибка загрузки данных формы:', error);
     }
+}
+
+// Инициализация поля разрешения (ОСНОВНОЕ ИСПРАВЛЕНИЕ)
+function initPermissionField() {
+    console.log('Инициализация поля разрешения...');
+    
+    // Находим поле разрешения
+    const permissionField = document.querySelector('.pass-bottom .pass-field:nth-child(3) .pass-field-content');
+    if (!permissionField) {
+        console.error('Поле разрешения не найдено!');
+        return;
+    }
+    
+    // Получаем сохраненное значение или используем значение по умолчанию
+    const savedPermission = localStorage.getItem('form_permission');
+    console.log('Сохраненное разрешение из localStorage:', savedPermission);
+    
+    const permissionValue = savedPermission && savedPermission.trim() !== '' ? savedPermission.trim() : 'вывоз';
+    console.log('Устанавливаем разрешение:', permissionValue);
+    
+    // Обновляем HTML поля разрешения
+    permissionField.innerHTML = `Разрешён <span style="margin: 0 10mm; cursor: pointer;" title="Нажмите для выбора разрешения">${permissionValue}</span>`;
+    
+    // Добавляем обработчик клика на спан
+    const permissionSpan = permissionField.querySelector('span');
+    if (permissionSpan) {
+        // Удаляем старые обработчики и создаем новый элемент
+        const newSpan = permissionSpan.cloneNode(true);
+        permissionSpan.parentNode.replaceChild(newSpan, permissionSpan);
+        
+        newSpan.addEventListener('click', function(e) {
+            console.log('Клик по полю разрешения');
+            e.stopPropagation();
+            showPermissionDropdown(this);
+        });
+    }
+    
+    console.log('Поле разрешения инициализировано с значением:', permissionValue);
 }
 
 // Сохранить значения формы в localStorage
@@ -308,10 +341,12 @@ function saveFormData() {
             localStorage.setItem('form_quantity', quantityField.textContent.trim());
         }
         
-        // Разрешение
+        // Разрешение - ВАЖНО: сохраняем сразу в двух местах
         const permissionSpan = document.querySelector('.pass-bottom .pass-field:nth-child(3) .pass-field-content span');
         if (permissionSpan && permissionSpan.textContent.trim() !== '') {
-            localStorage.setItem('form_permission', permissionSpan.textContent.trim());
+            const permissionValue = permissionSpan.textContent.trim();
+            localStorage.setItem('form_permission', permissionValue);
+            console.log('РАЗРЕШЕНИЕ сохранено в localStorage:', permissionValue);
         }
         
         // ТМЦ
@@ -339,7 +374,11 @@ function saveFormData() {
             }
         }
         
-        console.log('Данные формы сохранены в localStorage');
+        console.log('Все данные формы сохранены в localStorage');
+        
+        // Для отладки: показываем что сохранилось
+        console.log('Текущее разрешение в localStorage после сохранения:', localStorage.getItem('form_permission'));
+        
     } catch (error) {
         console.error('Ошибка сохранения данных формы:', error);
     }
@@ -349,7 +388,7 @@ function saveFormData() {
 function initEventHandlers() {
     console.log('Инициализация обработчиков событий...');
     
-    // Кнопка меню (три палочки) - БЕЗ ИЗМЕНЕНИЙ
+    // Кнопка меню (три палочки)
     const menuBtn = document.createElement('button');
     menuBtn.className = 'menu-btn';
     menuBtn.innerHTML = '☰';
@@ -510,29 +549,6 @@ function initEventHandlers() {
         });
     }
     
-    // Обработчик для "Разрешен" поля (выбор внос/вынос/ввоз/вывоз)
-    const permissionField = document.querySelector('.pass-bottom .pass-field:nth-child(3) .pass-field-content');
-    if (permissionField) {
-        // Ищем существующий спан или используем сам элемент
-        let permissionText = permissionField.querySelector('span');
-        if (!permissionText) {
-            permissionText = permissionField;
-            // Если нет спан, создаем структуру по умолчанию
-            if (!permissionField.textContent.includes('Разрешён')) {
-                permissionField.innerHTML = 'Разрешён <span style="margin: 0 10mm;">вывоз</span>';
-                permissionText = permissionField.querySelector('span');
-            }
-        }
-        
-        if (permissionText) {
-            permissionText.style.cursor = 'pointer';
-            permissionText.title = 'Нажмите для выбора разрешения';
-            permissionText.addEventListener('click', (e) => {
-                showPermissionDropdown(e.target);
-            });
-        }
-    }
-    
     // Обработчик для печати
     const printBtn = document.querySelector('.print-header-btn');
     if (printBtn) {
@@ -664,6 +680,19 @@ function initEventHandlers() {
         });
     });
     
+    // Сохраняем данные при закрытии/обновлении страницы
+    window.addEventListener('beforeunload', () => {
+        console.log('Страница закрывается, сохраняем данные...');
+        saveFormData();
+    });
+    
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            console.log('Страница скрыта, сохраняем данные...');
+            saveFormData();
+        }
+    });
+    
     console.log('Обработчики событий инициализированы');
 }
 
@@ -684,9 +713,9 @@ function getFieldId(field) {
     return null;
 }
 
-// Показать выпадающий список для разрешений
+// Показать выпадающий список для разрешений (ИСПРАВЛЕННАЯ ВЕРСИЯ)
 function showPermissionDropdown(element) {
-    console.log('Показываем dropdown для разрешений');
+    console.log('Показываем dropdown для разрешений, элемент:', element);
     
     const oldDropdown = document.querySelector('.dropdown-list');
     if (oldDropdown) oldDropdown.remove();
@@ -735,30 +764,42 @@ function showPermissionDropdown(element) {
         div.textContent = permission;
         div.addEventListener('click', () => {
             console.log('Выбрано разрешение:', permission);
+            
+            // Обновляем текст в элементе
             element.textContent = permission;
-            dropdown.remove();
-            saveFormData(); // Сохраняем выбор разрешения
+            
+            // Сразу сохраняем в localStorage
+            localStorage.setItem('form_permission', permission);
+            console.log('Разрешение сохранено в localStorage:', permission);
             
             // Обновляем структуру поля разрешения
             const permissionField = document.querySelector('.pass-bottom .pass-field:nth-child(3) .pass-field-content');
             if (permissionField) {
-                permissionField.innerHTML = `Разрешён <span style="margin: 0 10mm;">${permission}</span>`;
+                permissionField.innerHTML = `Разрешён <span style="margin: 0 10mm; cursor: pointer;" title="Нажмите для выбора разрешения">${permission}</span>`;
                 
                 const span = permissionField.querySelector('span');
                 if (span) {
-                    span.style.cursor = 'pointer';
-                    span.title = 'Нажмите для выбора разрешения';
-                    span.addEventListener('click', (e) => {
-                        showPermissionDropdown(e.target);
+                    const newSpan = span.cloneNode(true);
+                    span.parentNode.replaceChild(newSpan, span);
+                    
+                    newSpan.addEventListener('click', function(e) {
+                        console.log('Клик по обновленному полю разрешения');
+                        e.stopPropagation();
+                        showPermissionDropdown(this);
                     });
                 }
             }
+            
+            dropdown.remove();
+            
+            // Вызываем общее сохранение формы
+            saveFormData();
         });
         
         dropdown.appendChild(div);
     });
     
-    
+
     document.body.appendChild(dropdown);
     
     setTimeout(() => {
@@ -994,11 +1035,6 @@ function updateDateYear(element) {
     
     element.textContent = value + ' г.';
 }
-
-// Остальные функции (showMenu, createModal, closeModal, showDictionary, getPlaceholderForType, 
-// getHintForType, loadDictionaryItems, addDictionaryItem, editDictionaryItem, 
-// updateDictionaryItem, deleteDictionaryItem, saveCurrentPass) остаются без изменений
-// Они уже были предоставлены в предыдущем коде
 
 // Показать меню справочников
 function showMenu(type) {
@@ -1893,4 +1929,3 @@ async function saveCurrentPass() {
         throw error;
     }
 }
-

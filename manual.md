@@ -37,3 +37,12 @@ vnc-start      # Запустить VNC
 vnc-stop       # Остановить VNC
 vnc-restart    # Перезапустить VNC
 vnc-status     # Проверить статус
+
+
+
+
+### Electron
+
+npm run dist  # Сборка приложения
+npm install   # Обновить зависимости
+erun          # Короткая команда на пк Grenka npx electron --disable-gpu --no-sandbox .
