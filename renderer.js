@@ -1037,6 +1037,7 @@ function updateDateYear(element) {
 }
 
 // Показать меню справочников
+// Показать меню справочников - ИСПРАВЛЕННАЯ ВЕРСИЯ
 function showMenu(type) {
     console.log('Показываем меню:', type);
     
@@ -1054,6 +1055,7 @@ function showMenu(type) {
                 box-shadow: 0 10px 30px rgba(0,0,0,0.15);
                 border: 1px solid #e0e0e0;
                 animation: modalAppear 0.1s ease-out;
+                margin: 0 !important;
             ">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                     <h3 style="margin: 0; font-size: 16px; color: #333; font-weight: 500;">Справочники</h3>
@@ -1160,7 +1162,9 @@ function showMenu(type) {
             
             btn.addEventListener('click', (e) => {
                 const dictType = e.target.getAttribute('data-type');
-                showDictionary(dictType);
+                if (dictType) {
+                    showDictionary(dictType);
+                }
             });
         });
         
@@ -1173,15 +1177,22 @@ function showMenu(type) {
                 e.target.style.background = e.target.textContent === 'Закрыть' ? '#f8f9fa' : 'none';
             });
             
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
                 closeModal();
             });
         });
     }, 0);
 }
-
 // Создать модальное окно
+// Создать модальное окно - ИСПРАВЛЕННАЯ ВЕРСИЯ
 function createModal(content) {
+    // Удаляем существующее модальное окно если есть
+    const existingModal = document.querySelector('.modal');
+    if (existingModal) {
+        existingModal.remove();
+    }
+    
     const modal = document.createElement('div');
     modal.className = 'modal';
     modal.style.cssText = `
@@ -1193,7 +1204,7 @@ function createModal(content) {
         background: rgba(0,0,0,0.4);
         backdrop-filter: blur(2px);
         z-index: 1000;
-        display: flex;
+        display: flex !important;
         justify-content: center;
         align-items: center;
         animation: modalBgAppear 0.1s ease-out;
@@ -1202,7 +1213,7 @@ function createModal(content) {
     modal.innerHTML = content;
     document.body.appendChild(modal);
     
-    // Добавляем стили для анимации
+    // Добавляем стили для анимации если их нет
     if (!document.querySelector('#modal-animations')) {
         const style = document.createElement('style');
         style.id = 'modal-animations';
@@ -1238,6 +1249,17 @@ function createModal(content) {
         `;
         document.head.appendChild(style);
     }
+    
+    // Добавляем обработчик для закрытия при клике на фон
+    setTimeout(() => {
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                closeModal();
+            }
+        });
+    }, 0);
+    
+    return modal;
 }
 
 // Закрыть модальное окно
@@ -1419,7 +1441,11 @@ window.showDictionary = async function(type) {
                 }
             });
         }, 0);
-    } else {
+    } 
+    
+    
+    
+    else {
         createModal(content);
     }
     
