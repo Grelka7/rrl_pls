@@ -10,7 +10,7 @@ function createWindow() {
         width: 479,
         height: 744,
         autoHideMenuBar: true,
-         icon: path.join(__dirname, 'icon.png'),
+        icon: path.join(__dirname, 'icon.png'),
         webPreferences: {
             nodeIntegration: true,
             contextIsolation: false,
@@ -32,7 +32,7 @@ function createWindow() {
 function initDatabase() {
     db = new Database();
     
-    // Обработчики для номеров пропусков - ДОБАВЛЯЕМ ЭТИ ТРИ НОВЫХ ОБРАБОТЧИКА
+    // Обработчики для номеров пропусков
     ipcMain.handle('database:getNextPassNumber', async () => {
         return await db.getNextPassNumber();
     });
@@ -44,11 +44,6 @@ function initDatabase() {
     ipcMain.handle('database:getMaxPassNumber', async () => {
         return await db.getMaxPassNumber();
     });
-    
-    // УДАЛЯЕМ или КОММЕНТИРУЕМ старый обработчик, если он больше не нужен
-    // ipcMain.handle('database:getLastPassNumber', async () => {
-    //     return await db.getLastPassNumber();
-    // });
     
     // Обработчики для предъявителей
     ipcMain.handle('database:getPresenters', async () => {

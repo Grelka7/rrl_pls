@@ -60,7 +60,6 @@ body {
         border: 1px solid #000;
         page-break-inside: avoid;
         overflow: hidden;
-        
     }
 
     .pass-field {
@@ -504,7 +503,7 @@ button:hover {
 
 /* Модальное окно */
 .modal {
-    
+    display: none;
     position: fixed;
     z-index: 1000;
     left: 0;

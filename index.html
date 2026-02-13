@@ -8,94 +8,201 @@
 </head>
 <body>
 
-<div class="pass-container">
-    <!-- Кнопка печати в левом верхнем углу контейнера -->
-    <button onclick="window.print()" class="print-header-btn" title="Печать пропуска">
-        🖨
-    </button>
-    
-    <div class="pass-content">
-        <div class="pass-top">
-            <div class="company-name">ООО «Газпром добыча Ноябрьск»</div>
-            <div class="pass-title">Материальный пропуск №<span class="pass-number"></span></div>
-            <div class="date-field">
-                Дата выдачи
-                <div class="date-part">«<span class="date-value"></span>»</div>
-                <span class="month-value">12</span>
-                <div class="date-part">2025 г.</div>
-            </div>
-            <div class="pass-field presenter-field">
-                <div class="pass-field-content ">
-                    <span class="field-label">Предъявитель</span>
-                    <span class="field-value">Лапин Владимир Михайлович</span>
+<div class="app-container">
+    <!-- Кнопки переключения между пропусками -->
+    <div class="pass-tabs">
+        <button id="pass1-tab" class="pass-tab active">Пропуск №1</button>
+        <button id="pass2-tab" class="pass-tab">Пропуск №2</button>
+    </div>
+
+    <!-- Первый пропуск -->
+    <div id="pass1-container" class="pass-container active-pass">
+        <!-- Кнопка печати в левом верхнем углу контейнера -->
+        <button onclick="printBothPasses()" class="print-header-btn" title="Печать двух пропусков">
+            🖨 2
+        </button>
+        
+        <div class="pass-content">
+            <div class="pass-top">
+                <div class="company-name">ООО «Газпром добыча Ноябрьск»</div>
+                <div class="pass-title">Материальный пропуск №<span class="pass-number" id="pass1-number"></span></div>
+                <div class="date-field">
+                    Дата выдачи
+                    <div class="date-part">«<span class="date-value" id="pass1-date">12</span>»</div>
+                    <span class="month-value" id="pass1-month">03</span>
+                    <div class="date-part" id="pass1-year-container">2025 г.</div>
                 </div>
-                <div class="pass-field-sublabel" style="margin-left: 40px;">(Ф.И.О.)</div>
-            </div>
-            <div class="pass-field organization-field">
-                <div class="pass-field-content ">
-                    <span class="field-label">Организация</span>
-                    <span class="field-value">УАВР, ПЛС</span>
+                <div class="pass-field presenter-field">
+                    <div class="pass-field-content">
+                        <span class="field-label">Предъявитель</span>
+                        <span class="field-value" id="pass1-presenter">Лапин Владимир Михайлович</span>
+                    </div>
+                    <div class="pass-field-sublabel" style="margin-left: 40px;">(Ф.И.О.)</div>
                 </div>
-                <div class="pass-field-sublabel">
-                    <div class="sublabel-split" style="text-align: left;">
-                        <span>(отправитель)</span> 
-                        <span style="margin-left: 70px;">(структурное подразделение, служба, отдел)</span>
+                <div class="pass-field organization-field">
+                    <div class="pass-field-content">
+                        <span class="field-label">Организация</span>
+                        <span class="field-value" id="pass1-organization">УАВР, ПЛС</span>
+                    </div>
+                    <div class="pass-field-sublabel">
+                        <div class="sublabel-split" style="text-align: left;">
+                            <span>(отправитель)</span> 
+                            <span style="margin-left: 50px;">(структурное подразделение, служба, отдел)</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="pass-field destination-field">
+                    <div class="pass-field-content">
+                        <span class="field-label">Место доставки</span>
+                        <span class="field-value" id="pass1-destination">Управление связи</span>
+                    </div>
+                    <div class="sublabel-split">
+                        <span>(получатель)</span>
+                    </div>
+                </div>
+                <div class="pass-field">
+                    <div class="pass-field-content">
+                        <span class="field-label">Марка, гос. номер ТС</span>
+                        <span class="field-value" id="pass1-vehicle"></span>
+                    </div>
+                </div>
+                <div class="pass-field tmc-field">
+                    <div class="tmc-header">
+                        <span class="field-label">Наименование ТМЦ</span>
+                    </div>
+                    <div class="tmc-content" id="pass1-tmc-content">
+                        <!-- Текстовое поле будет добавлено через JS -->
                     </div>
                 </div>
             </div>
-            <div class="pass-field destination-field">
-                <div class="pass-field-content ">
-                    <span class="field-label">Место доставки</span>
-                    <span class="field-value">Управление связи</span>
+            <div class="pass-bottom">
+                <div class="pass-field">
+                    <div class="pass-field-content">
+                        <span class="field-label">Количество мест, шт., тн.</span>
+                        <span class="field-value" id="pass1-quantity"></span>
+                    </div>
                 </div>
-                <div class="sublabel-split">
-                <span>(получатель)</span>
+                
+                <!-- ИСПРАВЛЕНО: Поле "Подпись ответственного за ТМЦ" с правильной структурой -->
+                <div class="pass-field responsible-field">
+                    <div class="pass-field-content">
+                        <span class="field-label">Подпись ответственного за ТМЦ</span>
+                        <span class="field-value" id="pass1-responsible">Начальник ПЛС Лапин В.М.</span>
+                    </div>
+                    <div class="pass-field-sublabel">(должность, фамилия, подпись)</div>
                 </div>
-            </div>
-            <div class="pass-field">
-                <div class="pass-field-content">
-                    <span class="field-label">Марка, гос. номер ТС</span>
-                    <span class="field-value"></span>
+                
+                <div class="pass-field permission-field">
+                    <div class="pass-field-content" style="display: flex; justify-content: center; align-items: center;">
+                        Разрешён <span id="pass1-permission" style="margin: 0 10mm; cursor: pointer;" title="Нажмите для выбора разрешения">вывоз</span>
+                    </div>
+                    <div class="pass-field-sublabel" style="text-align: center;">(внос, вынос, ввоз, вывоз)</div>
                 </div>
-            </div>
-            <div class="pass-field tmc-field">
-                <div class="tmc-header">
-                    <span class="field-label">Наименование ТМЦ</span>
-                </div>
-                <div class="tmc-content">
-          
-                 
-
+                <div class="pass-field inspector-field">
+                    <div style="text-align: left;">
+                        <div>Документы</div>
+                        <div>и ТМЦ проверил 
+                            <span style="border-bottom: 1px solid black; display: inline-block; width: 40mm;"></span>
+                        </div>
+                    </div>
+                    <div class="pass-field-sublabel" style="margin-left: 0;">(Ф.И.О. подпись работника КПП)</div>
                 </div>
             </div>
         </div>
-        <div class="pass-bottom">
-            <div class="pass-field">
-                <div class="pass-field-content">
-                    <span class="field-label">Количество мест, шт., тн.</span>
-                    <span class="field-value"></span>
+    </div>
+
+    <!-- Второй пропуск -->
+    <div id="pass2-container" class="pass-container">
+        <!-- Кнопка печати в левом верхнем углу контейнера -->
+        <button onclick="printBothPasses()" class="print-header-btn" title="Печать двух пропусков">
+            🖨 2
+        </button>
+        
+        <div class="pass-content">
+            <div class="pass-top">
+                <div class="company-name">ООО «Газпром добыча Ноябрьск»</div>
+                <div class="pass-title">Материальный пропуск №<span class="pass-number" id="pass2-number"></span></div>
+                <div class="date-field">
+                    Дата выдачи
+                    <div class="date-part">«<span class="date-value" id="pass2-date">12</span>»</div>
+                    <span class="month-value" id="pass2-month">03</span>
+                    <div class="date-part" id="pass2-year-container">2025 г.</div>
                 </div>
-            </div>
-            <div class="pass-field">
-                <div class="pass-field-content"></div>
-                    <span class="field-label" >Подпись ответственного за ТМЦ</span>
-                    <span class="field-value" >Начальник ПЛС Лапин В.М.</span>
-                <div class="pass-field-sublabel">(должность, фамилия, подпись)</div>
-            </div>
-            <div class="pass-field">
-                <div class="pass-field-content" style="text-align: center; justify-content: center;">
-                    Разрешён <span style="margin: 0 10mm;">вывоз</span>
+                <div class="pass-field presenter-field">
+                    <div class="pass-field-content">
+                        <span class="field-label">Предъявитель</span>
+                        <span class="field-value" id="pass2-presenter">Лапин Владимир Михайлович</span>
+                    </div>
+                    <div class="pass-field-sublabel" style="margin-left: 40px;">(Ф.И.О.)</div>
                 </div>
-                <div class="pass-field-sublabel" style="text-align: center;">(внос, вынос, ввоз, вывоз)</div>
-            </div>
-            <div class="pass-field" style="margin-bottom: 1mm; margin-top: -2mm;">
-                <div style="text-align: left;">
-                    <div>Документы</div>
-                    <div>и ТМЦ проверил 
-                        <span style="border-bottom: 1px solid black; display: inline-block; width: 40mm;"></span>
+                <div class="pass-field organization-field">
+                    <div class="pass-field-content">
+                        <span class="field-label">Организация</span>
+                        <span class="field-value" id="pass2-organization">УАВР, ПЛС</span>
+                    </div>
+                    <div class="pass-field-sublabel">
+                        <div class="sublabel-split" style="text-align: left;">
+                            <span>(отправитель)</span> 
+                            <span style="margin-left: 50px;">(структурное подразделение, служба, отдел)</span>
+                        </div>
                     </div>
                 </div>
-                <div class="pass-field-sublabel" style="margin-left: 0px;">(Ф.И.О. подпись работника КПП)</div>
+                <div class="pass-field destination-field">
+                    <div class="pass-field-content">
+                        <span class="field-label">Место доставки</span>
+                        <span class="field-value" id="pass2-destination">Управление связи</span>
+                    </div>
+                    <div class="sublabel-split">
+                        <span>(получатель)</span>
+                    </div>
+                </div>
+                <div class="pass-field">
+                    <div class="pass-field-content">
+                        <span class="field-label">Марка, гос. номер ТС</span>
+                        <span class="field-value" id="pass2-vehicle"></span>
+                    </div>
+                </div>
+                <div class="pass-field tmc-field">
+                    <div class="tmc-header">
+                        <span class="field-label">Наименование ТМЦ</span>
+                    </div>
+                    <div class="tmc-content" id="pass2-tmc-content">
+                        <!-- Текстовое поле будет добавлено через JS -->
+                    </div>
+                </div>
+            </div>
+            <div class="pass-bottom">
+                <div class="pass-field">
+                    <div class="pass-field-content">
+                        <span class="field-label">Количество мест, шт., тн.</span>
+                        <span class="field-value" id="pass2-quantity"></span>
+                    </div>
+                </div>
+                
+                <!-- ИСПРАВЛЕНО: Второй пропуск тоже исправлен -->
+                <div class="pass-field responsible-field">
+                    <div class="pass-field-content">
+                        <span class="field-label">Подпись ответственного за ТМЦ</span>
+                        <span class="field-value" id="pass2-responsible">Начальник ПЛС Лапин В.М.</span>
+                    </div>
+                    <div class="pass-field-sublabel">(должность, фамилия, подпись)</div>
+                </div>
+                
+                <div class="pass-field permission-field">
+                    <div class="pass-field-content" style="display: flex; justify-content: center; align-items: center;">
+                        Разрешён <span id="pass2-permission" style="margin: 0 10mm; cursor: pointer;" title="Нажмите для выбора разрешения">вывоз</span>
+                    </div>
+                    <div class="pass-field-sublabel" style="text-align: center;">(внос, вынос, ввоз, вывоз)</div>
+                </div>
+                <div class="pass-field inspector-field">
+                    <div style="text-align: left;">
+                        <div>Документы</div>
+                        <div>и ТМЦ проверил 
+                            <span style="border-bottom: 1px solid black; display: inline-block; width: 40mm;"></span>
+                        </div>
+                    </div>
+                    <div class="pass-field-sublabel" style="margin-left: 0;">(Ф.И.О. подпись работника КПП)</div>
+                </div>
             </div>
         </div>
     </div>
@@ -103,10 +210,26 @@
 
 <script src="renderer.js"></script>
 <script>
-// Простая функция печати
-function printPass() {
-    console.log('Кнопка печати нажата');
+// Простая функция печати двух пропусков
+function printBothPasses() {
+    console.log('Печать двух пропусков');
+    
+    // Сохраняем оба пропуска перед печатью
+    if (typeof saveCurrentPass === 'function') {
+        saveCurrentPass(1);
+        saveCurrentPass(2);
+    }
+    
+    // Добавляем класс для печати двух пропусков
+    document.body.classList.add('printing-both');
+    
+    // Выполняем печать
     window.print();
+    
+    // Убираем класс после печати
+    setTimeout(() => {
+        document.body.classList.remove('printing-both');
+    }, 100);
 }
 </script>
 
