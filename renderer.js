@@ -23,7 +23,8 @@ style.textContent = `
         justify-content: center;
         gap: 10px;
         padding: 10px;
-    
+        background: #f5f5f5;
+        border-bottom: 1px solid #ddd;
         flex-shrink: 0;
     }
     
@@ -497,6 +498,7 @@ function loadFormData() {
             }, 50);
         }
         
+
         
         console.log('Данные формы загружены из localStorage (транспорт пропущен)');
         
