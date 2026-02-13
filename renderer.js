@@ -23,8 +23,7 @@ style.textContent = `
         justify-content: center;
         gap: 10px;
         padding: 10px;
-        background: #f5f5f5;
-        border-bottom: 1px solid #ddd;
+    
         flex-shrink: 0;
     }
     
@@ -498,24 +497,6 @@ function loadFormData() {
             }, 50);
         }
         
-        // Дата
-        const savedDate = localStorage.getItem('form_date');
-        if (savedDate) {
-            document.getElementById('pass1-date').textContent = savedDate;
-            document.getElementById('pass2-date').textContent = savedDate;
-        }
-        
-        const savedMonth = localStorage.getItem('form_month');
-        if (savedMonth) {
-            document.getElementById('pass1-month').textContent = savedMonth;
-            document.getElementById('pass2-month').textContent = savedMonth;
-        }
-        
-        const savedYear = localStorage.getItem('form_year');
-        if (savedYear) {
-            document.getElementById('pass1-year-container').textContent = savedYear + ' г.';
-            document.getElementById('pass2-year-container').textContent = savedYear + ' г.';
-        }
         
         console.log('Данные формы загружены из localStorage (транспорт пропущен)');
         
