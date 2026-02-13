@@ -2,6 +2,8 @@
 
 ```bash
 
+1111
+
 git pull   # Получить свежие изменения с GitHub
 git pull origin main # Получить свежие изменения с GitHub
 git add .  # Добавить все новые и измененные файлы
