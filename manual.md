@@ -2,8 +2,6 @@
 
 ```bash
 
-1111
-
 git pull   # Получить свежие изменения с GitHub
 git pull origin main # Получить свежие изменения с GitHub
 git add .  # Добавить все новые и измененные файлы
@@ -11,6 +9,10 @@ git commit -m "Проверка" # "Описание что сделали"
 git push  # Отправить на Github
 git log --oneline 
 git checkout 9604318 -- renderer.js
+git checkout -b twopass # Создать ветку
+git checkout twopass    # Создать ветку
+git branch              # Проверить какие есть ветки
+
 
 git pull && git add . && git commit -m "Проверка" && git push # одной командой
 
