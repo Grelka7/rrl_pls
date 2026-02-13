@@ -14,7 +14,7 @@ git checkout twopass    # Создать ветку
 git branch              # Проверить какие есть ветки
 
 
-git pull && git add . && git commit -m "Проверка" && git push # одной командой
+git pull && git add . && git commit -m "Проверка" && git push # одной командой лол крч
 
 gsave #alias для одной команды
 
