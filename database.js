@@ -101,19 +101,33 @@ class Database {
 
     async initializeSettings() {
         return new Promise((resolve, reject) => {
-            // Вставляем настройки по умолчанию, если их нет
-            this.db.run(
-                `INSERT OR IGNORE INTO settings (id, last_pass_number) VALUES (1, 1)`,
-                (err) => {
-                    if (err) {
-                        console.error('Ошибка инициализации настроек:', err);
-                        reject(err);
-                    } else {
-                        console.log('Настройки инициализированы');
-                        resolve();
-                    }
+            // Сначала проверяем максимальный номер из существующих пропусков
+            this.db.get('SELECT MAX(pass_number) as max_num FROM passes', (err, row) => {
+                if (err) {
+                    console.error('Ошибка получения максимального номера:', err);
+                    reject(err);
+                    return;
                 }
-            );
+                
+                const maxPassNumber = row && row.max_num ? row.max_num : 0;
+                const initialNumber = maxPassNumber + 1;
+                
+                // Вставляем или обновляем настройки
+                this.db.run(
+                    `INSERT OR REPLACE INTO settings (id, last_pass_number, updated_at) 
+                     VALUES (1, ?, CURRENT_TIMESTAMP)`,
+                    [initialNumber],
+                    (err) => {
+                        if (err) {
+                            console.error('Ошибка инициализации настроек:', err);
+                            reject(err);
+                        } else {
+                            console.log('Настройки инициализированы, начальный номер:', initialNumber);
+                            resolve();
+                        }
+                    }
+                );
+            });
         });
     }
 
@@ -132,7 +146,7 @@ class Database {
                     console.error('Ошибка получения номера пропуска:', err);
                     reject(err);
                 } else if (row) {
-                    const nextNumber = row.last_pass_number + 1;
+                    const nextNumber = row.last_pass_number;
                     console.log('Следующий номер пропуска:', nextNumber);
                     resolve(nextNumber);
                 } else {
@@ -404,46 +418,93 @@ class Database {
                     console.error('Ошибка получения максимального номера пропуска:', err);
                     reject(err);
                 } else {
-                    resolve(row ? row.max_number : null);
+                    resolve(row ? row.max_number : 0);
                 }
             });
         });
     }
 
-    // Сохранение пропуска
+    // Сохранение пропуска с проверкой на дубликат
     async savePass(data) {
         await this.waitForInit();
         return new Promise((resolve, reject) => {
-            const query = `INSERT INTO passes (
-                pass_number, presenter, organization, destination, 
-                vehicle, responsible, tmc_name, quantity, permission,
-                date_day, date_month, date_year
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
-            
-            const values = [
-                data.pass_number,
-                data.presenter || '',
-                data.organization || '',
-                data.destination || '',
-                data.vehicle || '',
-                data.responsible || '',
-                data.tmc_name || '',
-                data.quantity || '',
-                data.permission || 'вывоз',
-                data.date_day || '',
-                data.date_month || '',
-                data.date_year || ''
-            ];
-            
-            console.log('Сохранение пропуска №', data.pass_number, 'в базу данных');
-            
-            this.db.run(query, values, function(err) {
+            // Сначала проверяем, существует ли уже пропуск с таким номером
+            this.db.get('SELECT id FROM passes WHERE pass_number = ?', [data.pass_number], (err, row) => {
                 if (err) {
-                    console.error('Ошибка сохранения пропуска в базу:', err);
+                    console.error('Ошибка проверки существующего пропуска:', err);
                     reject(err);
+                    return;
+                }
+
+                if (row) {
+                    // Если пропуск существует, обновляем его
+                    const query = `UPDATE passes SET 
+                        presenter = ?, organization = ?, destination = ?, 
+                        vehicle = ?, responsible = ?, tmc_name = ?, 
+                        quantity = ?, permission = ?, date_day = ?, 
+                        date_month = ?, date_year = ?
+                        WHERE pass_number = ?`;
+                    
+                    const values = [
+                        data.presenter || '',
+                        data.organization || '',
+                        data.destination || '',
+                        data.vehicle || '',
+                        data.responsible || '',
+                        data.tmc_name || '',
+                        data.quantity || '',
+                        data.permission || 'вывоз',
+                        data.date_day || '',
+                        data.date_month || '',
+                        data.date_year || '',
+                        data.pass_number
+                    ];
+                    
+                    console.log('Обновление существующего пропуска №', data.pass_number);
+                    
+                    this.db.run(query, values, function(err) {
+                        if (err) {
+                            console.error('Ошибка обновления пропуска:', err);
+                            reject(err);
+                        } else {
+                            console.log('Пропуск обновлен, номер:', data.pass_number);
+                            resolve({ id: data.pass_number, updated: true });
+                        }
+                    });
                 } else {
-                    console.log('Пропуск сохранен, ID:', this.lastID);
-                    resolve({ id: this.lastID });
+                    // Если пропуска нет, создаем новый
+                    const query = `INSERT INTO passes (
+                        pass_number, presenter, organization, destination, 
+                        vehicle, responsible, tmc_name, quantity, permission,
+                        date_day, date_month, date_year
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+                    
+                    const values = [
+                        data.pass_number,
+                        data.presenter || '',
+                        data.organization || '',
+                        data.destination || '',
+                        data.vehicle || '',
+                        data.responsible || '',
+                        data.tmc_name || '',
+                        data.quantity || '',
+                        data.permission || 'вывоз',
+                        data.date_day || '',
+                        data.date_month || '',
+                        data.date_year || ''
+                    ];
+                    
+                    console.log('Сохранение нового пропуска №', data.pass_number);
+                    
+                    this.db.run(query, values, function(err) {
+                        if (err) {
+                            console.error('Ошибка сохранения пропуска:', err);
+                            reject(err);
+                        } else {
+                            console.log('Пропуск сохранен, ID:', this.lastID);
+                            resolve({ id: this.lastID });
+                        }
+                    });
                 }
             });
         });

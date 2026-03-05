@@ -8,7 +8,7 @@ let db;
 function createWindow() {
     mainWindow = new BrowserWindow({
         width: 479,
-        height: 744,
+        height: 799,
         autoHideMenuBar: true,
         icon: path.join(__dirname, 'icon.png'),
         webPreferences: {
