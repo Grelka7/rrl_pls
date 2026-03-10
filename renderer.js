@@ -111,7 +111,6 @@ style.textContent = `
     }
 `;
 document.head.appendChild(style);
-document.head.appendChild(style);
 
 const { ipcRenderer } = require('electron');
 let currentDictionary = '';
@@ -119,6 +118,7 @@ let editItemId = null;
 let currentPassNumber = 1;
 let modalHistory = [];
 let activePass = 1; // 1 или 2
+let isPrinting = false; // Флаг для предотвращения повторной печати
 
 // Инициализация при загрузке
 document.addEventListener('DOMContentLoaded', async () => {
@@ -149,12 +149,163 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Синхронизируем второй пропуск с первым
         syncPass2WithPass1();
         
+        // Инициализируем обработчики кнопок печати
+        initPrintButtons();
+        
         console.log('Инициализация завершена успешно');
     } catch (error) {
         console.error('Ошибка инициализации:', error);
         alert('Ошибка инициализации базы данных. Пожалуйста, перезагрузите приложение.');
     }
 });
+
+// Инициализация обработчиков кнопок печати
+function initPrintButtons() {
+    const printBtn1 = document.getElementById('print-btn-1');
+    const printBtn2 = document.getElementById('print-btn-2');
+    
+    if (printBtn1) {
+        printBtn1.addEventListener('click', handlePrintClick);
+    }
+    
+    if (printBtn2) {
+        printBtn2.addEventListener('click', handlePrintClick);
+    }
+}
+
+// Обработчик клика по кнопке печати
+async function handlePrintClick(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    // Предотвращаем повторные вызовы
+    if (isPrinting) {
+        console.log('Печать уже выполняется...');
+        return;
+    }
+    
+    isPrinting = true;
+    console.log('Начало процесса печати...');
+    
+    try {
+        // Получаем текущие номера пропусков (которые отображаются на экране)
+        const currentPass1Number = document.getElementById('pass1-number').textContent;
+        const currentPass2Number = document.getElementById('pass2-number').textContent;
+        
+        console.log('Текущие номера пропусков перед печатью:', currentPass1Number, currentPass2Number);
+        
+        // Проверяем значения транспорта перед сохранением
+        const vehicle1 = document.getElementById('pass1-vehicle').textContent;
+        const vehicle2 = document.getElementById('pass2-vehicle').textContent;
+        console.log('Транспорт перед печатью - пропуск 1:', vehicle1, 'пропуск 2:', vehicle2);
+        
+        // Сохраняем данные формы перед печатью (без изменения номеров)
+        saveFormData();
+        
+        // Сохраняем оба пропуска с ТЕКУЩИМИ номерами
+        await saveCurrentPassWithNumber(1, currentPass1Number);
+        await saveCurrentPassWithNumber(2, currentPass2Number);
+        
+        // Добавляем класс для печати двух пропусков
+        document.body.classList.add('printing-both');
+        
+        // Небольшая задержка перед печатью, чтобы убедиться, что все данные отобразились
+        setTimeout(() => {
+            // Выполняем печать
+            window.print();
+            
+            console.log('Процесс печати завершен успешно');
+            
+            // Увеличиваем номера ТОЛЬКО ПОСЛЕ ПЕЧАТИ
+            const newPass1Number = parseInt(currentPass1Number) + 2;
+            const newPass2Number = parseInt(currentPass2Number) + 2;
+            
+            document.getElementById('pass1-number').textContent = newPass1Number;
+            document.getElementById('pass2-number').textContent = newPass2Number;
+            
+            // Обновляем currentPassNumber для дальнейшей работы
+            currentPassNumber = newPass1Number;
+            
+            // Сохраняем новый номер в localStorage и базе данных
+            localStorage.setItem('lastPassNumber', currentPassNumber);
+            ipcRenderer.invoke('database:updatePassNumber', currentPassNumber).catch(err => {
+                console.warn('Не удалось обновить номер в БД:', err);
+            });
+            
+            // Очищаем поле транспорта ПОСЛЕ ПЕЧАТИ
+            document.getElementById('pass1-vehicle').textContent = '';
+            document.getElementById('pass2-vehicle').textContent = '';
+            
+            // Сбрасываем флаг и классы после печати
+            setTimeout(() => {
+                document.body.classList.remove('printing-both');
+                isPrinting = false;
+            }, 1000);
+        }, 100);
+        
+    } catch (error) {
+        console.error('Ошибка при печати:', error);
+        alert('Ошибка при сохранении пропуска: ' + error.message);
+        isPrinting = false;
+        document.body.classList.remove('printing-both');
+    }
+}
+
+// Новая функция для сохранения пропуска с конкретным номером
+async function saveCurrentPassWithNumber(passNumber, passNumberValue) {
+    console.log(`Сохранение пропуска №${passNumber} с номером ${passNumberValue}...`);
+    
+    try {
+        const prefix = `pass${passNumber}`;
+        
+        const presenter = document.getElementById(`${prefix}-presenter`)?.textContent || '';
+        const organization = document.getElementById(`${prefix}-organization`)?.textContent || '';
+        const destination = document.getElementById(`${prefix}-destination`)?.textContent || '';
+        const vehicle = document.getElementById(`${prefix}-vehicle`)?.textContent || '';
+        const responsible = document.getElementById(`${prefix}-responsible`)?.textContent || '';
+        const tmcTextarea = document.getElementById(`${prefix}-tmc`);
+        const tmcName = tmcTextarea ? tmcTextarea.value : '';
+        const quantity = document.getElementById(`${prefix}-quantity`)?.textContent || '';
+        const permission = document.getElementById(`${prefix}-permission`)?.textContent.trim() || 'вывоз';
+        const dateDay = document.getElementById(`${prefix}-date`)?.textContent || '';
+        const dateMonth = document.getElementById(`${prefix}-month`)?.textContent || '';
+        
+        let dateYear = new Date().getFullYear().toString();
+        const yearContainer = document.getElementById(`${prefix}-year-container`);
+        if (yearContainer) {
+            const yearText = yearContainer.textContent.replace(' г.', '').trim();
+            if (yearText) {
+                dateYear = yearText;
+            }
+        }
+        
+        const passData = {
+            pass_number: parseInt(passNumberValue),
+            presenter: presenter,
+            organization: organization,
+            destination: destination,
+            vehicle: vehicle,
+            responsible: responsible,
+            tmc_name: tmcName,
+            quantity: quantity,
+            permission: permission,
+            date_day: dateDay,
+            date_month: dateMonth,
+            date_year: dateYear
+        };
+        
+        console.log(`Данные для сохранения пропуска №${passNumberValue}:`, passData);
+        
+        const result = await ipcRenderer.invoke('database:savePass', passData);
+        console.log(`Пропуск ${passNumber} сохранен в базу данных с ID:`, result?.id);
+        
+        return true;
+        
+    } catch (error) {
+        console.error(`Ошибка сохранения пропуска ${passNumber}:`, error);
+        throw error;
+    }
+}
 
 // Загрузка следующего номера пропуска
 async function loadNextPassNumber() {
@@ -353,8 +504,10 @@ function syncPass2WithPass1() {
     // Место доставки
     document.getElementById('pass2-destination').textContent = document.getElementById('pass1-destination').textContent;
     
-    // Транспорт
-    document.getElementById('pass2-vehicle').textContent = document.getElementById('pass1-vehicle').textContent;
+    // Транспорт - проверяем что значение не пустое и синхронизируем
+    const vehicleValue = document.getElementById('pass1-vehicle').textContent;
+    console.log('Синхронизация транспорта, значение из первого пропуска:', vehicleValue);
+    document.getElementById('pass2-vehicle').textContent = vehicleValue;
     
     // Ответственный
     document.getElementById('pass2-responsible').textContent = document.getElementById('pass1-responsible').textContent;
@@ -498,8 +651,6 @@ function loadFormData() {
             }, 50);
         }
         
-
-        
         console.log('Данные формы загружены из localStorage (транспорт пропущен)');
         
     } catch (error) {
@@ -562,6 +713,31 @@ function clearVehicleField() {
     document.getElementById('pass2-vehicle').textContent = '';
 }
 
+// Функция для переключения между пропусками
+function switchPass(passNumber) {
+    console.log('Переключение на пропуск:', passNumber);
+    
+    // Скрываем все контейнеры
+    document.getElementById('pass1-container').classList.remove('active-pass');
+    document.getElementById('pass2-container').classList.remove('active-pass');
+    
+    // Показываем нужный
+    document.getElementById(`pass${passNumber}-container`).classList.add('active-pass');
+    
+    // Обновляем активные классы у кнопок внутри обоих контейнеров
+    const allInsideTabs = document.querySelectorAll('.pass-tab-inside');
+    allInsideTabs.forEach(tab => {
+        const tabPass = tab.getAttribute('data-pass');
+        if (tabPass == passNumber) {
+            tab.classList.add('active');
+        } else {
+            tab.classList.remove('active');
+        }
+    });
+    
+    activePass = passNumber;
+}
+
 // Инициализация обработчиков событий
 function initEventHandlers() {
     console.log('Инициализация обработчиков событий...');
@@ -569,21 +745,25 @@ function initEventHandlers() {
     // Очищаем транспорт при запуске
     clearVehicleField();
     
-    // Обработчики для переключения между пропусками
+    // Назначаем обработчики для внутренних кнопок переключения
+    const insideTabs = document.querySelectorAll('.pass-tab-inside');
+    insideTabs.forEach(tab => {
+        tab.addEventListener('click', function(e) {
+            e.preventDefault();
+            const passNumber = this.getAttribute('data-pass');
+            if (passNumber) {
+                switchPass(parseInt(passNumber));
+            }
+        });
+    });
+    
+    // Обработчики для переключения между пропусками (старые кнопки)
     document.getElementById('pass1-tab').addEventListener('click', () => {
-        document.getElementById('pass1-container').classList.add('active-pass');
-        document.getElementById('pass2-container').classList.remove('active-pass');
-        document.getElementById('pass1-tab').classList.add('active');
-        document.getElementById('pass2-tab').classList.remove('active');
-        activePass = 1;
+        switchPass(1);
     });
     
     document.getElementById('pass2-tab').addEventListener('click', () => {
-        document.getElementById('pass2-container').classList.add('active-pass');
-        document.getElementById('pass1-container').classList.remove('active-pass');
-        document.getElementById('pass2-tab').classList.add('active');
-        document.getElementById('pass1-tab').classList.remove('active');
-        activePass = 2;
+        switchPass(2);
     });
     
     // Кнопка меню (три палочки) - добавляем к первому пропуску
@@ -612,7 +792,7 @@ function initEventHandlers() {
     `;
     
     if (window.matchMedia('screen').matches) {
-        menuBtn.style.top = '5.814mm';
+        menuBtn.style.top = '4.814mm';
         menuBtn.style.right = '5.814mm';
         menuBtn.style.width = '32px';
         menuBtn.style.height = '32px';
@@ -636,47 +816,6 @@ function initEventHandlers() {
     
     // Обработчики для полей второго пропуска
     initFieldHandlers('pass2');
-    
-    // Обработчики для печати
-    const printBtns = document.querySelectorAll('.print-header-btn');
-    printBtns.forEach(btn => {
-        btn.addEventListener('click', async (e) => {
-            e.preventDefault();
-            console.log('Начало процесса печати...');
-            
-            try {
-                // Сохраняем данные формы перед печатью
-                saveFormData();
-                
-                // Сохраняем оба пропуска
-                await saveCurrentPass(1);
-                await saveCurrentPass(2);
-                
-                // Обновляем номер пропуска в базе данных
-                const nextNumber = currentPassNumber + 2;
-                await ipcRenderer.invoke('database:updatePassNumber', nextNumber);
-                
-                // Увеличиваем номер для следующего использования
-                currentPassNumber = nextNumber;
-                document.getElementById('pass1-number').textContent = currentPassNumber;
-                document.getElementById('pass2-number').textContent = currentPassNumber + 1;
-                localStorage.setItem('lastPassNumber', currentPassNumber);
-                
-                // Очищаем поле транспорта после печати
-                document.getElementById('pass1-vehicle').textContent = '';
-                document.getElementById('pass2-vehicle').textContent = '';
-                
-                // Выполняем печать
-                window.print();
-                
-                console.log('Процесс печати завершен успешно');
-                
-            } catch (error) {
-                console.error('Ошибка при печати:', error);
-                alert('Ошибка при сохранении пропуска: ' + error.message);
-            }
-        });
-    });
     
     // Автосохранение при изменении полей первого пропуска
     document.addEventListener('input', (e) => {
@@ -743,7 +882,19 @@ function initFieldHandlers(passId) {
     // Транспорт
     const vehicleField = document.getElementById(`${passId}-vehicle`);
     vehicleField.style.cursor = 'pointer';
-    vehicleField.title = 'Нажмите для выбора из списка транспорта';
+    
+    // Для второго пропуска добавляем возможность очистки по двойному клику
+    if (passId === 'pass2') {
+        vehicleField.title = 'Нажмите для выбора из списка транспорта, двойной клик - очистить поле';
+        vehicleField.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            vehicleField.textContent = '';
+            console.log('Поле транспорта на втором пропуске очищено');
+        });
+    } else {
+        vehicleField.title = 'Нажмите для выбора из списка транспорта';
+    }
+    
     vehicleField.addEventListener('click', (e) => {
         e.stopPropagation();
         showDropdown(e.target, 'vehicle', `#${passId}-vehicle`);
@@ -1034,7 +1185,9 @@ function showDropdown(element, type, selector) {
             
             const targetElement = document.querySelector(selector);
             if (targetElement) {
+                // Убеждаемся, что значение устанавливается правильно
                 targetElement.textContent = displayText;
+                console.log('Установлено значение в поле:', displayText);
                 
                 // Определяем, какой это пропуск и синхронизируем если нужно
                 if (selector.includes('pass1')) {
@@ -1042,6 +1195,7 @@ function showDropdown(element, type, selector) {
                     const pass2Element = document.querySelector(pass2Selector);
                     if (pass2Element) {
                         pass2Element.textContent = displayText;
+                        console.log('Синхронизировано со вторым пропуском:', displayText);
                     }
                     saveFormData();
                 }
@@ -1152,14 +1306,7 @@ async function saveCurrentPass(passNumber) {
     }
 }
 
-// ВСЕ ФУНКЦИИ ДЛЯ РАБОТЫ СО СПРАВОЧНИКАМИ (showMenu, showDictionary, loadDictionaryItems и т.д.)
-// ДОЛЖНЫ БЫТЬ СКОПИРОВАНЫ ИЗ ВАШЕГО ОРИГИНАЛЬНОГО renderer.js
-// Я не дублирую их здесь для экономии места, но они должны быть вставлены сюда полностью
-// Далее идут функции для работы со справочниками (showMenu, showDictionary, loadDictionaryItems и т.д.)
-// Они остаются без изменений, поэтому я их не дублирую здесь для экономии места.
-// В реальном коде нужно скопировать все функции из вашего оригинального renderer.js начиная с showMenu
 // Показать меню справочников
-// Показать меню справочников - ИСПРАВЛЕННАЯ ВЕРСИЯ
 function showMenu(type) {
     console.log('Показываем меню:', type);
     
@@ -1306,8 +1453,8 @@ function showMenu(type) {
         });
     }, 0);
 }
+
 // Создать модальное окно
-// Создать модальное окно - ИСПРАВЛЕННАЯ ВЕРСИЯ
 function createModal(content) {
     // Удаляем существующее модальное окно если есть
     const existingModal = document.querySelector('.modal');
@@ -1563,11 +1710,7 @@ window.showDictionary = async function(type) {
                 }
             });
         }, 0);
-    } 
-    
-    
-    
-    else {
+    } else {
         createModal(content);
     }
     
@@ -1646,10 +1789,10 @@ window.loadDictionaryItems = async function(type) {
                 border-bottom: 1px solid #f5f5f5;
                 display: flex;
                 justify-content: space-between;
-                align-items: flex-start; /* Изменили на flex-start для многострочного текста */
+                align-items: flex-start;
                 transition: all 0.2s ease;
                 background: ${index % 2 === 0 ? '#fafafa' : 'white'};
-                min-height: 32px; /* Увеличили минимальную высоту для переноса */
+                min-height: 32px;
             `;
             
             div.addEventListener('mouseenter', () => {
@@ -1687,14 +1830,14 @@ window.loadDictionaryItems = async function(type) {
                     font-size: 14px; 
                     color: #333; 
                     line-height: 1.3;
-                    padding: 2px 5px 2px 0; /* Убрали правый padding, добавили вертикальный */
+                    padding: 2px 5px 2px 0;
                     text-align: left;
                     word-wrap: break-word;
                     word-break: break-word;
                     overflow-wrap: break-word;
                     white-space: normal;
                     min-height: 24px;
-                    max-width: calc(100% - 60px); /* Ограничиваем ширину текста */
+                    max-width: calc(100% - 60px);
                     box-sizing: border-box;
                 ">
                     ${displayText}
@@ -1706,7 +1849,7 @@ window.loadDictionaryItems = async function(type) {
                     flex-shrink: 0;
                     align-items: center;
                     justify-content: flex-end;
-                    margin-left: auto; /* Сдвигаем кнопки вправо */
+                    margin-left: auto;
                 ">
                     <button class="edit-dict-item-btn" data-id="${item.id}" data-text="${text.replace(/"/g, '&quot;')}" style="
                         width: 22px;
@@ -2013,5 +2156,3 @@ window.deleteDictionaryItem = async function(id) {
         alert('Ошибка удаления: ' + error.message);
     }
 }
-
-

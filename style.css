@@ -98,7 +98,7 @@ body {
         border-bottom: 1px solid black;
         min-height: 2mm; /* Уменьшено */
         padding: 0 0.0855mm;
-        font-size: 6.5pt; /* Уменьшен шрифт */
+        font-size: 7.5pt; /* Уменьшен шрифт */
         line-height: 1; /* Уменьшен интерлиньяж */
         word-break: break-word;
         word-wrap: break-word;
@@ -106,8 +106,25 @@ body {
         break-inside: avoid;
         page-break-inside: avoid;
     }
+     /* Скрываем все лишние элементы */
+    body.printing-both > *:not(.app-container) {
+        display: none !important;
+    }
     
+    body.printing-both .app-container {
+        display: flex !important;
+        height: 277mm !important; /* Чуть меньше A4 */
+        max-height: 277mm !important;
+        overflow: hidden !important;
+    }
+    
+    /* Принудительно обрезаем контент */
+    body.printing-both {
+        height: 277mm !important;
+        overflow: hidden !important;
+    }
 }
+
 
 .signature-line {
   border-bottom: 1px solid black;
@@ -929,3 +946,6 @@ button:hover {
         color: transparent !important;
     }
 }
+
+
+

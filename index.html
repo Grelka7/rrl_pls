@@ -5,11 +5,76 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Материальный пропуск</title>
     <link rel="stylesheet" href="style.css">
+    <style>
+        /* Дополнительные стили для размещения кнопок внутри контейнера */
+        .pass-container {
+            position: relative !important;
+            padding-top: 30px !important; /* Отступ сверху для кнопок */
+        }
+        
+        .pass-tabs-inside {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            gap: 4px; /* Уменьшенный gap между кнопками */
+            padding: 4px;
+            background: transparent;
+            border-bottom: none;
+            z-index: 5;
+        }
+        
+        .pass-tab-inside {
+            padding: 2px 7px; /* Уменьшенные отступы - кнопки уже */
+            background: #e0e0e0;
+            color: #333;
+            border: none;
+            border-radius: 4px 4px 4px 4px; /* Скругление только сверху */
+            cursor: pointer;
+            font-size: 12px; /* Уменьшенный шрифт */
+            font-weight: 500;
+            
+            min-width: 70px; /* Минимальная ширина */
+            text-align: center;
+            box-shadow: 0 -1px 2px rgba(0,0,0,0.05);
+        }
+        .pass-tab-inside:hover {
+    background: #899beb;  /* Светло-серый при наведении - нейтральный вариант */
+    color: #333;
+}
+        .pass-tab-inside.active {
+            background: #667eea;
+            color: white;
+            
+        }
+        
+        /* Сдвигаем весь контент вниз */
+        .pass-content {
+            margin-top: 0px !important;
+        }
+        
+        /* Скрываем старые кнопки переключения */
+        .pass-tabs {
+            display: none !important;
+        }
+        
+        /* Стили для печати */
+        @media print {
+            .pass-tabs-inside {
+                display: none !important;
+            }
+            .pass-container {
+                padding-top: 0 !important;
+            }
+        }
+    </style>
 </head>
 <body>
 
 <div class="app-container">
-    <!-- Кнопки переключения между пропусками -->
+    <!-- Старые кнопки переключения скрыты через CSS -->
     <div class="pass-tabs">
         <button id="pass1-tab" class="pass-tab active">Пропуск №1</button>
         <button id="pass2-tab" class="pass-tab">Пропуск №2</button>
@@ -17,8 +82,14 @@
 
     <!-- Первый пропуск -->
     <div id="pass1-container" class="pass-container active-pass">
-        <!-- Кнопка печати в левом верхнем углу контейнера -->
-        <button onclick="printBothPasses()" class="print-header-btn" title="Печать двух пропусков">
+        <!-- Кнопки переключения внутри контейнера -->
+        <div class="pass-tabs-inside">
+            <button id="pass1-tab-inside" class="pass-tab-inside active" data-pass="1">Пропуск №1</button>
+            <button id="pass2-tab-inside" class="pass-tab-inside" data-pass="2">Пропуск №2</button>
+        </div>
+        
+        <!-- Кнопка печати в левом верхнем углу контейнера (под кнопками) -->
+        <button id="print-btn-1" class="print-header-btn" title="Печать двух пропусков" style="cursor: pointer; position: absolute; top: 18px; right: 5px; z-index: 10;">
             🖨
         </button>
         
@@ -37,7 +108,7 @@
                         <span class="field-label">Предъявитель</span>
                         <span class="field-value" id="pass1-presenter">Лапин Владимир Михайлович</span>
                     </div>
-                    <div class="pass-field-sublabel" style="margin-left: 40px;">(Ф.И.О.)</div>
+                    <div class="pass-field-sublabel" style="margin-left: 40px;margin-top: -2px;">(Ф.И.О.)</div>
                 </div>
                 <div class="pass-field organization-field">
                     <div class="pass-field-content">
@@ -45,9 +116,9 @@
                         <span class="field-value" id="pass1-organization">УАВР, ПЛС</span>
                     </div>
                     <div class="pass-field-sublabel">
-                        <div class="sublabel-split" style="text-align: left;">
+                        <div class="sublabel-split" style="text-align: left;margin-top: -2px;">
                             <span>(отправитель)</span> 
-                            <span style="margin-left: 50px;">(структурное подразделение, служба, отдел)</span>
+                            <span style="margin-left: 50px;margin-top: -2px;">(структурное подразделение, служба, отдел)</span>
                         </div>
                     </div>
                 </div>
@@ -87,9 +158,9 @@
                 <div class="pass-field responsible-field">
                     <div class="pass-field-content">
                         <span class="field-label">Подпись ответственного за ТМЦ</span>
-                        <span class="field-value" id="pass1-responsible">Начальник ПЛС Лапин В.М.</span>
+                        <span class="field-value" id="pass1-responsible" style="margin-top: 7px;">Начальник ПЛС Лапин В.М.</span>
                     </div>
-                    <div class="pass-field-sublabel" style="margin-left: 50px;">(должность, фамилия, подпись)</div>
+                    <div style="margin-left: 90px; font-size: 6pt;margin-top: -7px;">(должность, фамилия, подпись)</div>
                 </div>
                 
                 <div class="pass-field permission-field">
@@ -113,8 +184,14 @@
 
     <!-- Второй пропуск -->
     <div id="pass2-container" class="pass-container">
+        <!-- Кнопки переключения внутри контейнера (те же самые, но они будут видны только когда контейнер активен) -->
+        <div class="pass-tabs-inside">
+            <button id="pass1-tab-inside-2" class="pass-tab-inside" data-pass="1">Пропуск №1</button>
+            <button id="pass2-tab-inside-2" class="pass-tab-inside active" data-pass="2">Пропуск №2</button>
+        </div>
+        
         <!-- Кнопка печати в левом верхнем углу контейнера -->
-        <button onclick="printBothPasses()" class="print-header-btn" title="Печать двух пропусков">
+        <button id="print-btn-2" class="print-header-btn" title="Печать двух пропусков" style="cursor: pointer; position: absolute; top: 18px; right: 5px; z-index: 10;">
             🖨
         </button>
         
@@ -133,7 +210,7 @@
                         <span class="field-label">Предъявитель</span>
                         <span class="field-value" id="pass2-presenter">Лапин Владимир Михайлович</span>
                     </div>
-                    <div class="pass-field-sublabel" style="margin-left: 40px;">(Ф.И.О.)</div>
+                    <div class="pass-field-sublabel" style="margin-left: 40px;margin-top: -2px;">(Ф.И.О.)</div>
                 </div>
                 <div class="pass-field organization-field">
                     <div class="pass-field-content">
@@ -141,9 +218,9 @@
                         <span class="field-value" id="pass2-organization">УАВР, ПЛС</span>
                     </div>
                     <div class="pass-field-sublabel">
-                        <div class="sublabel-split" style="text-align: left;">
+                        <div class="sublabel-split" style="text-align: left;margin-top: -2px;">
                             <span>(отправитель)</span> 
-                            <span style="margin-left: 50px;">(структурное подразделение, служба, отдел)</span>
+                            <span style="margin-left: 50px;margin-top: -2px;">(структурное подразделение, служба, отдел)</span>
                         </div>
                     </div>
                 </div>
@@ -183,9 +260,9 @@
                 <div class="pass-field responsible-field">
                     <div class="pass-field-content">
                         <span class="field-label">Подпись ответственного за ТМЦ</span>
-                        <span class="field-value" id="pass2-responsible">Начальник ПЛС Лапин В.М.</span>
+                        <span class="field-value" id="pass2-responsible" style="margin-top: 7px;">Начальник ПЛС Лапин В.М.</span>
                     </div>
-                    <div class="pass-field-sublabel">(должность, фамилия, подпись)</div>
+                    <div  style="margin-left: 90px; font-size: 6pt;margin-top: -7px;">(должность, фамилия, подпись)</div>
                 </div>
                 
                 <div class="pass-field permission-field">
@@ -209,29 +286,5 @@
 </div>
 
 <script src="renderer.js"></script>
-<script>
-// Простая функция печати двух пропусков
-function printBothPasses() {
-    console.log('Печать двух пропусков');
-    
-    // Сохраняем оба пропуска перед печатью
-    if (typeof saveCurrentPass === 'function') {
-        saveCurrentPass(1);
-        saveCurrentPass(2);
-    }
-    
-    // Добавляем класс для печати двух пропусков
-    document.body.classList.add('printing-both');
-    
-    // Выполняем печать
-    window.print();
-    
-    // Убираем класс после печати
-    setTimeout(() => {
-        document.body.classList.remove('printing-both');
-    }, 100);
-}
-</script>
-
 </body>
 </html>
