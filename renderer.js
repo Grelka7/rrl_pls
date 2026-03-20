@@ -109,6 +109,117 @@ style.textContent = `
             align-items: baseline !important;
         }
     }
+    
+    /* Стили для истории пропусков */
+    .history-item {
+        padding: 12px 16px;
+        border-bottom: 1px solid #f0f0f0;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .history-item:hover {
+        background: #f8f9ff;
+        transform: translateX(2px);
+    }
+    
+    .history-item-number {
+        font-weight: 500;
+        color: #667eea;
+        font-size: 14px;
+        min-width: 80px;
+    }
+    
+    .history-item-info {
+        flex: 1;
+        font-size: 13px;
+        color: #333;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin: 0 10px;
+    }
+    
+    .history-item-date {
+        font-size: 12px;
+        color: #999;
+        min-width: 100px;
+        text-align: right;
+    }
+    
+    .history-loading {
+        padding: 40px;
+        text-align: center;
+        color: #999;
+        font-size: 14px;
+    }
+    
+    .history-empty {
+        padding: 40px;
+        text-align: center;
+        color: #999;
+        font-size: 14px;
+    }
+    
+    .search-input {
+        width: 100%;
+        padding: 10px 14px;
+        border: 1px solid #e0e0e0;
+        border-radius: 6px;
+        font-size: 14px;
+        outline: none;
+        transition: all 0.2s ease;
+        margin-bottom: 15px;
+        box-sizing: border-box;
+    }
+    
+    .search-input:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+    }
+    
+    .history-list {
+        overflow-y: auto;
+        max-height: 400px;
+        border: 1px solid #f0f0f0;
+        border-radius: 6px;
+    }
+
+    /* Стили для анимации модальных окон */
+    @keyframes modalContentAppear {
+        from { 
+            opacity: 0;
+            transform: scale(0.95);
+        }
+        to { 
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+    @keyframes modalContentDisappear {
+        from { 
+            opacity: 1;
+            transform: scale(1);
+        }
+        to { 
+            opacity: 0;
+            transform: scale(0.95);
+        }
+    }
+    @keyframes fadeOut {
+        from { opacity: 1; }
+        to { opacity: 0; }
+    }
+    .modal {
+        transition: background-color 0.1s ease-out;
+    }
+    .modal-content {
+        will-change: transform, opacity;
+        transition: opacity 0.1s ease-out, transform 0.1s ease-out;
+    }
 `;
 document.head.appendChild(style);
 
@@ -1306,16 +1417,100 @@ async function saveCurrentPass(passNumber) {
     }
 }
 
+// ================== ИСПРАВЛЕННЫЕ ФУНКЦИИ ДЛЯ МОДАЛЬНЫХ ОКОН ==================
+
 // Показать меню справочников
 function showMenu(type) {
     console.log('Показываем меню:', type);
     
-    closeModal();
+    // Проверяем, есть ли уже модальное окно
+    const existingModal = document.querySelector('.modal');
+    if (existingModal) {
+        // Если окно уже есть, обновляем содержимое без изменения фона
+        updateModalContent(type);
+    } else {
+        // Создаем новое модальное окно
+        createModalWithContent(type);
+    }
+}
+
+// Создать модальное окно с контентом
+function createModalWithContent(type) {
+    const modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.4);
+        backdrop-filter: blur(2px);
+        z-index: 1000;
+        display: flex !important;
+        justify-content: center;
+        align-items: center;
+    `;
     
-    let content = '';
+    // Устанавливаем контент в зависимости от типа
+    modal.innerHTML = getModalContent(type);
     
+    document.body.appendChild(modal);
+    
+    // Добавляем обработчик для закрытия при клике на фон
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal) {
+            closeModal();
+        }
+    });
+    
+    // Инициализируем обработчики в зависимости от типа
+    setTimeout(() => {
+        initModalHandlers(type);
+    }, 10);
+    
+    modalHistory.push(type);
+}
+
+// Обновить содержимое модального окна (БЕЗ изменения фона)
+function updateModalContent(type) {
+    const modal = document.querySelector('.modal');
+    if (!modal) return;
+    
+    // Сохраняем текущее содержимое для плавной замены
+    const oldContent = modal.querySelector('.modal-content');
+    if (oldContent) {
+        // Плавно скрываем старый контент
+        oldContent.style.opacity = '0';
+        oldContent.style.transform = 'scale(0.95)';
+        
+        setTimeout(() => {
+            // Заменяем контент
+            modal.innerHTML = getModalContent(type);
+            
+            // Инициализируем обработчики
+            initModalHandlers(type);
+            
+            // Плавно показываем новый контент
+            const newContent = modal.querySelector('.modal-content');
+            if (newContent) {
+                newContent.style.opacity = '1';
+                newContent.style.transform = 'scale(1)';
+            }
+        }, 50);
+    } else {
+        // Если нет старого контента, просто заменяем
+        modal.innerHTML = getModalContent(type);
+        initModalHandlers(type);
+    }
+    
+    modalHistory.push(type);
+}
+
+// Получить контент для модального окна
+function getModalContent(type) {
     if (type === 'main') {
-        content = `
+        return `
             <div class="modal-content" style="
                 background: white;
                 padding: 20px;
@@ -1323,7 +1518,9 @@ function showMenu(type) {
                 width: 300px;
                 box-shadow: 0 10px 30px rgba(0,0,0,0.15);
                 border: 1px solid #e0e0e0;
-                animation: modalAppear 0.1s ease-out;
+                opacity: 1;
+                transform: scale(1);
+                transition: opacity 0.1s ease-out, transform 0.1s ease-out;
                 margin: 0 !important;
             ">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
@@ -1394,6 +1591,19 @@ function showMenu(type) {
                         transition: all 0.2s ease;
                     ">Ответственные за ТМЦ</button>
                     
+                    <button class="menu-option" data-type="history" style="
+                        padding: 12px 16px;
+                        background: white;
+                        color: #333;
+                        border: 1px solid #e0e0e0;
+                        border-radius: 6px;
+                        cursor: pointer;
+                        font-size: 14px;
+                        text-align: left;
+                        transition: all 0.2s ease;
+                        margin-top: 8px;
+                    ">История пропусков</button>
+                    
                     <button class="close-modal-btn" style="
                         padding: 12px 16px;
                         background: #f8f9fa;
@@ -1408,161 +1618,16 @@ function showMenu(type) {
                 </div>
             </div>
         `;
+    } else if (type === 'history') {
+        return getHistoryModalContent();
+    } else {
+        return getDictionaryModalContent(type);
     }
-    
-    createModal(content);
-    modalHistory.push(type);
-    
-    setTimeout(() => {
-        document.querySelectorAll('.menu-option').forEach(btn => {
-            btn.addEventListener('mouseenter', (e) => {
-                e.target.style.background = '#f8f9ff';
-                e.target.style.borderColor = '#667eea';
-                e.target.style.color = '#667eea';
-                e.target.style.transform = 'translateX(1px)'; 
-            });
-            
-            btn.addEventListener('mouseleave', (e) => {
-                e.target.style.background = 'white';
-                e.target.style.borderColor = '#e0e0e0';
-                e.target.style.color = '#333';
-                e.target.style.transform = 'translateX(0)';
-            });
-            
-            btn.addEventListener('click', (e) => {
-                const dictType = e.target.getAttribute('data-type');
-                if (dictType) {
-                    showDictionary(dictType);
-                }
-            });
-        });
-        
-        document.querySelectorAll('.close-modal-btn').forEach(btn => {
-            btn.addEventListener('mouseenter', (e) => {
-                e.target.style.background = '#f5f5f5';
-            });
-            
-            btn.addEventListener('mouseleave', (e) => {
-                e.target.style.background = e.target.textContent === 'Закрыть' ? '#f8f9fa' : 'none';
-            });
-            
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                closeModal();
-            });
-        });
-    }, 0);
 }
 
-// Создать модальное окно
-function createModal(content) {
-    // Удаляем существующее модальное окно если есть
-    const existingModal = document.querySelector('.modal');
-    if (existingModal) {
-        existingModal.remove();
-    }
-    
-    const modal = document.createElement('div');
-    modal.className = 'modal';
-    modal.style.cssText = `
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: rgba(0,0,0,0.4);
-        backdrop-filter: blur(2px);
-        z-index: 1000;
-        display: flex !important;
-        justify-content: center;
-        align-items: center;
-        animation: modalBgAppear 0.1s ease-out;
-    `;
-    
-    modal.innerHTML = content;
-    document.body.appendChild(modal);
-    
-    // Добавляем стили для анимации если их нет
-    if (!document.querySelector('#modal-animations')) {
-        const style = document.createElement('style');
-        style.id = 'modal-animations';
-        style.textContent = `
-            @keyframes modalBgAppear {
-                from { opacity: 0; }
-                to { opacity: 1; }
-            }
-            @keyframes modalAppear {
-                from { 
-                    opacity: 0;
-                    transform: translateY(-20px) scale(0.95);
-                }
-                to { 
-                    opacity: 1;
-                    transform: translateY(0) scale(1);
-                }
-            }
-            @keyframes modalDisappear {
-                from { 
-                    opacity: 1;
-                    transform: translateY(0) scale(1);
-                }
-                to { 
-                    opacity: 0;
-                    transform: translateY(-20px) scale(0.95);
-                }
-            }
-            @keyframes fadeOut {
-                from { opacity: 1; }
-                to { opacity: 0; }
-            }
-        `;
-        document.head.appendChild(style);
-    }
-    
-    // Добавляем обработчик для закрытия при клике на фон
-    setTimeout(() => {
-        modal.addEventListener('click', function(e) {
-            if (e.target === modal) {
-                closeModal();
-            }
-        });
-    }, 0);
-    
-    return modal;
-}
-
-// Закрыть модальное окно
-function closeModal() {
-    const modal = document.querySelector('.modal');
-    if (modal) {
-        const modalContent = modal.querySelector('.modal-content');
-        if (modalContent) {
-            modalContent.style.animation = 'modalDisappear 0.2s ease-out forwards';
-        }
-        modal.style.animation = 'fadeOut 0.2s ease-out forwards';
-        setTimeout(() => {
-            if (modal.parentNode) {
-                modal.parentNode.removeChild(modal);
-            }
-        }, 200);
-    }
-    modalHistory = [];
-}
-
-// Показать справочник
-window.showDictionary = async function(type) {
-    console.log('Показываем справочник:', type);
-    
-    currentDictionary = type;
-    
-    const dictType = {
-        'presenters': 'Предъявители',
-        'organizations': 'Организации', 
-        'vehicles': 'Транспорт',
-        'responsibles': 'Ответственные за ТМЦ'
-    };
-    
-    const content = `
+// Получить контент для модального окна истории
+function getHistoryModalContent() {
+    return `
         <div class="modal-content" style="
             background: white;
             padding: 20px;
@@ -1574,7 +1639,96 @@ window.showDictionary = async function(type) {
             flex-direction: column;
             box-shadow: 0 10px 30px rgba(0,0,0,0.15);
             border: 1px solid #e0e0e0;
-            animation: modalAppear 0.1s ease-out;
+            opacity: 1;
+            transform: scale(1);
+            transition: opacity 0.1s ease-out, transform 0.1s ease-out;
+        ">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-shrink: 0;">
+                <div style="font-size: 16px; font-weight: 500; color: #333;">История пропусков</div>
+                <div style="display: flex; gap: 10px;">
+                    <button class="refresh-history-btn" style="
+                        background: none;
+                        border: 1px solid #e0e0e0;
+                        border-radius: 4px;
+                        padding: 5px 10px;
+                        cursor: pointer;
+                        color: #666;
+                        font-size: 13px;
+                        transition: all 0.2s ease;
+                    ">🔄 Обновить</button>
+                    <button class="back-to-menu-btn" style="
+                        background: none;
+                        border: none;
+                        width: 32px;
+                        height: 32px;
+                        border-radius: 50%;
+                        cursor: pointer;
+                        color: #666;
+                        font-size: 18px;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        transition: all 0.2s ease;
+                    ">←</button>
+                </div>
+            </div>
+            
+            <div style="margin-bottom: 15px; flex-shrink: 0;">
+                <input type="text" id="history-search" class="search-input" placeholder="Поиск по номеру, предъявителю, организации..." style="
+                    width: 100%;
+                    padding: 10px 14px;
+                    border: 1px solid #e0e0e0;
+                    border-radius: 6px;
+                    font-size: 14px;
+                    outline: none;
+                    transition: all 0.2s ease;
+                    margin-bottom: 15px;
+                    box-sizing: border-box;
+                ">
+            </div>
+            
+            <div id="history-list" style="
+                flex: 1;
+                overflow-y: auto;
+                overflow-x: hidden;
+                border: 1px solid #f0f0f0;
+                border-radius: 6px;
+                min-height: 300px;
+                max-height: 500px;
+                width: 100%;
+                padding: 0;
+                margin: 0;
+            ">
+                <div class="history-loading" style="padding: 40px; text-align: center; color: #999; font-size: 14px;">Загрузка истории...</div>
+            </div>
+        </div>
+    `;
+}
+
+// Получить контент для модального окна справочника
+function getDictionaryModalContent(type) {
+    const dictType = {
+        'presenters': 'Предъявители',
+        'organizations': 'Организации', 
+        'vehicles': 'Транспорт',
+        'responsibles': 'Ответственные за ТМЦ'
+    };
+    
+    return `
+        <div class="modal-content" style="
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: calc(100% - 40px);
+            max-height: 80vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            border: 1px solid #e0e0e0;
+            opacity: 1;
+            transform: scale(1);
+            transition: opacity 0.1s ease-out, transform 0.1s ease-out;
         ">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-shrink: 0;">
                 <div style="font-size: 16px; font-weight: 500; color: #333;">${dictType[type]}</div>
@@ -1645,77 +1799,6 @@ window.showDictionary = async function(type) {
             "></div>
         </div>
     `;
-    
-    const modal = document.querySelector('.modal');
-    if (modal) {
-        modal.innerHTML = content;
-        
-        setTimeout(() => {
-            const input = document.getElementById('dict-input');
-            const addBtn = document.getElementById('add-dict-item-btn');
-            const updateBtn = document.getElementById('update-dict-item-btn');
-            
-            input.addEventListener('focus', () => {
-                input.style.borderColor = '#667eea';
-                input.style.boxShadow = '0 0 0 2px rgba(102, 126, 234, 0.1)';
-            });
-            
-            input.addEventListener('blur', () => {
-                input.style.borderColor = '#e0e0e0';
-                input.style.boxShadow = 'none';
-            });
-            
-            addBtn.addEventListener('mouseenter', () => {
-                addBtn.style.background = '#5a6fd8';
-                addBtn.style.transform = 'translateY(-1px)';
-            });
-            
-            addBtn.addEventListener('mouseleave', () => {
-                addBtn.style.background = '#667eea';
-                addBtn.style.transform = 'translateY(0)';
-            });
-            
-            updateBtn.addEventListener('mouseenter', () => {
-                updateBtn.style.background = '#3bd46f';
-                updateBtn.style.transform = 'translateY(-1px)';
-            });
-            
-            updateBtn.addEventListener('mouseleave', () => {
-                updateBtn.style.background = '#43e97b';
-                updateBtn.style.transform = 'translateY(0)';
-            });
-            
-            document.getElementById('add-dict-item-btn').addEventListener('click', addDictionaryItem);
-            document.getElementById('update-dict-item-btn').addEventListener('click', updateDictionaryItem);
-            
-            document.querySelector('.back-to-menu-btn').addEventListener('mouseenter', (e) => {
-                e.target.style.background = '#f5f5f5';
-            });
-            
-            document.querySelector('.back-to-menu-btn').addEventListener('mouseleave', (e) => {
-                e.target.style.background = 'none';
-            });
-            
-            document.querySelector('.back-to-menu-btn').addEventListener('click', () => {
-                showMenu('main');
-            });
-            
-            document.getElementById('dict-input').addEventListener('keypress', (e) => {
-                if (e.key === 'Enter') {
-                    if (editItemId) {
-                        updateDictionaryItem();
-                    } else {
-                        addDictionaryItem();
-                    }
-                }
-            });
-        }, 0);
-    } else {
-        createModal(content);
-    }
-    
-    modalHistory.push(type);
-    await loadDictionaryItems(type);
 }
 
 // Получить placeholder для типа справочника
@@ -1747,6 +1830,416 @@ function getHintForType(type) {
             return '';
         default:
             return '';
+    }
+}
+
+// Инициализировать обработчики для модального окна
+function initModalHandlers(type) {
+    if (type === 'main') {
+        // Обработчики для главного меню
+        document.querySelectorAll('.menu-option').forEach(btn => {
+            btn.addEventListener('mouseenter', (e) => {
+                e.target.style.background = '#f8f9ff';
+                e.target.style.borderColor = '#667eea';
+                e.target.style.color = '#667eea';
+                e.target.style.transform = 'translateX(1px)';
+            });
+            
+            btn.addEventListener('mouseleave', (e) => {
+                e.target.style.background = 'white';
+                e.target.style.borderColor = '#e0e0e0';
+                e.target.style.color = '#333';
+                e.target.style.transform = 'translateX(0)';
+            });
+            
+            btn.addEventListener('click', (e) => {
+                const dictType = e.target.getAttribute('data-type');
+                if (dictType === 'history') {
+                    updateModalContent('history');
+                    loadHistoryItems();
+                } else if (dictType) {
+                    currentDictionary = dictType;
+                    updateModalContent(dictType);
+                    loadDictionaryItems(dictType);
+                }
+            });
+        });
+        
+        // Обработчики для кнопок закрытия
+        document.querySelectorAll('.close-modal-btn').forEach(btn => {
+            btn.addEventListener('mouseenter', (e) => {
+                e.target.style.background = '#f5f5f5';
+            });
+            
+            btn.addEventListener('mouseleave', (e) => {
+                e.target.style.background = e.target.textContent === 'Закрыть' ? '#f8f9fa' : 'none';
+            });
+            
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeModal();
+            });
+        });
+        
+    } else if (type === 'history') {
+        // Обработчики для истории
+        const refreshBtn = document.querySelector('.refresh-history-btn');
+        if (refreshBtn) {
+            refreshBtn.addEventListener('mouseenter', () => {
+                refreshBtn.style.background = '#f5f5f5';
+                refreshBtn.style.borderColor = '#667eea';
+            });
+            
+            refreshBtn.addEventListener('mouseleave', () => {
+                refreshBtn.style.background = 'none';
+                refreshBtn.style.borderColor = '#e0e0e0';
+            });
+            
+            refreshBtn.addEventListener('click', () => loadHistoryItems());
+        }
+        
+        const backBtn = document.querySelector('.back-to-menu-btn');
+        if (backBtn) {
+            backBtn.addEventListener('mouseenter', (e) => {
+                e.target.style.background = '#f5f5f5';
+            });
+            
+            backBtn.addEventListener('mouseleave', (e) => {
+                e.target.style.background = 'none';
+            });
+            
+            backBtn.addEventListener('click', () => {
+                updateModalContent('main');
+            });
+        }
+        
+        const searchInput = document.getElementById('history-search');
+        if (searchInput) {
+            searchInput.addEventListener('focus', () => {
+                searchInput.style.borderColor = '#667eea';
+                searchInput.style.boxShadow = '0 0 0 2px rgba(102, 126, 234, 0.1)';
+            });
+            
+            searchInput.addEventListener('blur', () => {
+                searchInput.style.borderColor = '#e0e0e0';
+                searchInput.style.boxShadow = 'none';
+            });
+            
+            searchInput.addEventListener('input', (e) => {
+                filterHistoryItems(e.target.value);
+            });
+        }
+        
+        // Загружаем историю
+        loadHistoryItems();
+        
+    } else {
+        // Обработчики для справочников
+        const input = document.getElementById('dict-input');
+        const addBtn = document.getElementById('add-dict-item-btn');
+        const updateBtn = document.getElementById('update-dict-item-btn');
+        const backBtn = document.querySelector('.back-to-menu-btn');
+        
+        if (input) {
+            input.addEventListener('focus', () => {
+                input.style.borderColor = '#667eea';
+                input.style.boxShadow = '0 0 0 2px rgba(102, 126, 234, 0.1)';
+            });
+            
+            input.addEventListener('blur', () => {
+                input.style.borderColor = '#e0e0e0';
+                input.style.boxShadow = 'none';
+            });
+            
+            input.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    if (editItemId) {
+                        updateDictionaryItem();
+                    } else {
+                        addDictionaryItem();
+                    }
+                }
+            });
+        }
+        
+        if (addBtn) {
+            addBtn.addEventListener('mouseenter', () => {
+                addBtn.style.background = '#5a6fd8';
+                addBtn.style.transform = 'translateY(-1px)';
+            });
+            
+            addBtn.addEventListener('mouseleave', () => {
+                addBtn.style.background = '#667eea';
+                addBtn.style.transform = 'translateY(0)';
+            });
+            
+            addBtn.addEventListener('click', addDictionaryItem);
+        }
+        
+        if (updateBtn) {
+            updateBtn.addEventListener('mouseenter', () => {
+                updateBtn.style.background = '#3bd46f';
+                updateBtn.style.transform = 'translateY(-1px)';
+            });
+            
+            updateBtn.addEventListener('mouseleave', () => {
+                updateBtn.style.background = '#43e97b';
+                updateBtn.style.transform = 'translateY(0)';
+            });
+            
+            updateBtn.addEventListener('click', updateDictionaryItem);
+        }
+        
+        if (backBtn) {
+            backBtn.addEventListener('mouseenter', (e) => {
+                e.target.style.background = '#f5f5f5';
+            });
+            
+            backBtn.addEventListener('mouseleave', (e) => {
+                e.target.style.background = 'none';
+            });
+            
+            backBtn.addEventListener('click', () => {
+                editItemId = null;
+                updateModalContent('main');
+            });
+        }
+        
+        // Загружаем элементы справочника
+        loadDictionaryItems(type);
+    }
+}
+
+// Показать модальное окно истории пропусков
+async function showHistoryModal() {
+    console.log('Показываем историю пропусков');
+    
+    const modal = document.querySelector('.modal');
+    if (modal) {
+        updateModalContent('history');
+    } else {
+        createModalWithContent('history');
+    }
+    
+    setTimeout(() => {
+        loadHistoryItems();
+    }, 50);
+}
+
+// Загрузить элементы истории
+async function loadHistoryItems() {
+    const list = document.getElementById('history-list');
+    if (!list) return;
+    
+    list.innerHTML = '<div class="history-loading">Загрузка истории...</div>';
+    
+    try {
+        const passes = await ipcRenderer.invoke('database:getRecentPasses', 50);
+        console.log('Загружено пропусков:', passes.length);
+        
+        if (passes.length === 0) {
+            list.innerHTML = '<div class="history-empty">История пропусков пуста</div>';
+            return;
+        }
+        
+        window.allHistoryItems = passes;
+        displayHistoryItems(passes);
+        
+    } catch (error) {
+        console.error('Ошибка загрузки истории:', error);
+        list.innerHTML = '<div class="history-empty">Ошибка загрузки истории</div>';
+    }
+}
+
+// Отобразить элементы истории
+function displayHistoryItems(items) {
+    const list = document.getElementById('history-list');
+    if (!list) return;
+    
+    list.innerHTML = '';
+    
+    items.forEach(pass => {
+        const div = document.createElement('div');
+        div.className = 'history-item';
+        div.setAttribute('data-pass-id', pass.id);
+        
+        // Форматируем дату
+        const passDate = pass.date_day && pass.date_month ? 
+            `${pass.date_day}.${pass.date_month}.${pass.date_year}` : 'Дата не указана';
+        
+        // Формируем информацию
+        const info = [];
+        if (pass.presenter) info.push(pass.presenter);
+        if (pass.organization) info.push(pass.organization);
+        if (pass.tmc_name) {
+            const shortTmc = pass.tmc_name.length > 30 ? 
+                pass.tmc_name.substring(0, 30) + '...' : pass.tmc_name;
+            info.push(shortTmc);
+        }
+        
+        div.innerHTML = `
+            <div class="history-item-number">№${pass.pass_number}</div>
+            <div class="history-item-info">${info.join(' • ') || 'Нет данных'}</div>
+            <div class="history-item-date">${passDate}</div>
+        `;
+        
+        div.addEventListener('mouseenter', () => {
+            div.style.background = '#f8f9ff';
+        });
+        
+        div.addEventListener('mouseleave', () => {
+            div.style.background = 'white';
+        });
+        
+        div.addEventListener('click', () => {
+            loadPassFromHistory(pass.id);
+        });
+        
+        list.appendChild(div);
+    });
+}
+
+// Фильтровать элементы истории
+function filterHistoryItems(searchText) {
+    if (!window.allHistoryItems) return;
+    
+    searchText = searchText.toLowerCase().trim();
+    
+    if (!searchText) {
+        displayHistoryItems(window.allHistoryItems);
+        return;
+    }
+    
+    const filtered = window.allHistoryItems.filter(pass => {
+        return (
+            pass.pass_number.toString().includes(searchText) ||
+            (pass.presenter && pass.presenter.toLowerCase().includes(searchText)) ||
+            (pass.organization && pass.organization.toLowerCase().includes(searchText)) ||
+            (pass.tmc_name && pass.tmc_name.toLowerCase().includes(searchText)) ||
+            (pass.responsible && pass.responsible.toLowerCase().includes(searchText)) ||
+            (pass.vehicle && pass.vehicle.toLowerCase().includes(searchText))
+        );
+    });
+    
+    displayHistoryItems(filtered);
+}
+
+// Загрузить пропуск из истории
+async function loadPassFromHistory(passId) {
+    console.log('Загрузка пропуска из истории, ID:', passId);
+    
+    try {
+        const pass = await ipcRenderer.invoke('database:getPassById', passId);
+        console.log('Загружен пропуск:', pass);
+        
+        if (!pass) {
+            alert('Пропуск не найден');
+            return;
+        }
+        
+        // Загружаем данные в первый пропуск (кроме номера и даты)
+        document.getElementById('pass1-presenter').textContent = pass.presenter || '';
+        document.getElementById('pass1-organization').textContent = pass.organization || '';
+        document.getElementById('pass1-destination').textContent = pass.destination || '';
+        document.getElementById('pass1-vehicle').textContent = pass.vehicle || '';
+        document.getElementById('pass1-responsible').textContent = pass.responsible || '';
+        document.getElementById('pass1-quantity').textContent = pass.quantity || '';
+        document.getElementById('pass1-permission').textContent = pass.permission || 'вывоз';
+        
+        const tmc1 = document.getElementById('pass1-tmc');
+        if (tmc1) {
+            tmc1.value = pass.tmc_name || '';
+        }
+        
+        // НЕ ЗАГРУЖАЕМ ДАТУ И НОМЕР - оставляем текущие
+        
+        // Синхронизируем со вторым пропуском
+        syncPass2WithPass1();
+        
+        // Сохраняем в localStorage
+        saveFormData();
+        
+        // Закрываем модальное окно
+        closeModal();
+        
+        console.log('Пропуск загружен успешно');
+        
+    } catch (error) {
+        console.error('Ошибка загрузки пропуска из истории:', error);
+        alert('Ошибка загрузки пропуска: ' + error.message);
+    }
+}
+
+// Создать модальное окно (старая функция, оставляем для совместимости)
+function createModal(content) {
+    // Удаляем существующее модальное окно если есть
+    const existingModal = document.querySelector('.modal');
+    if (existingModal) {
+        existingModal.remove();
+    }
+    
+    const modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.4);
+        backdrop-filter: blur(2px);
+        z-index: 1000;
+        display: flex !important;
+        justify-content: center;
+        align-items: center;
+    `;
+    
+    modal.innerHTML = content;
+    document.body.appendChild(modal);
+    
+    // Добавляем обработчик для закрытия при клике на фон
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal) {
+            closeModal();
+        }
+    });
+    
+    return modal;
+}
+
+// Закрыть модальное окно
+function closeModal() {
+    const modal = document.querySelector('.modal');
+    if (modal) {
+        // Плавно скрываем контент
+        const modalContent = modal.querySelector('.modal-content');
+        if (modalContent) {
+            modalContent.style.opacity = '0';
+            modalContent.style.transform = 'scale(0.95)';
+        }
+        
+        // Удаляем модальное окно после анимации
+        setTimeout(() => {
+            if (modal.parentNode) {
+                modal.parentNode.removeChild(modal);
+            }
+        }, 100);
+    }
+    modalHistory = [];
+    editItemId = null;
+}
+
+// Показать справочник
+window.showDictionary = async function(type) {
+    console.log('Показываем справочник:', type);
+    currentDictionary = type;
+    editItemId = null;
+    
+    const modal = document.querySelector('.modal');
+    if (modal) {
+        updateModalContent(type);
+    } else {
+        createModalWithContent(type);
     }
 }
 

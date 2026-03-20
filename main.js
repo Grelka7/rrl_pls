@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const Database = require('./database');
 
@@ -24,7 +24,7 @@ function createWindow() {
     // Загружаем index.html
     mainWindow.loadFile('index.html');
     
-    // Открываем DevTools для отладки
+    // Открываем DevTools для отладки (раскомментируйте при необходимости)
     // mainWindow.webContents.openDevTools();
 }
 
@@ -112,6 +112,74 @@ function initDatabase() {
     
     ipcMain.handle('database:savePass', async (event, data) => {
         return await db.savePass(data);
+    });
+
+    // ========== НОВЫЕ ОБРАБОТЧИКИ ДЛЯ ИСТОРИИ ПРОПУСКОВ ==========
+    
+    // Получить последние пропуски
+    ipcMain.handle('database:getRecentPasses', async (event, limit = 50) => {
+        try {
+            const result = await db.getRecentPasses(limit);
+            return result || [];
+        } catch (error) {
+            console.error('Ошибка в обработчике getRecentPasses:', error);
+            return [];
+        }
+    });
+
+    // Получить пропуск по ID
+    ipcMain.handle('database:getPassById', async (event, id) => {
+        try {
+            const result = await db.getPassById(id);
+            return result || null;
+        } catch (error) {
+            console.error('Ошибка в обработчике getPassById:', error);
+            return null;
+        }
+    });
+
+    // Получить все пропуски с пагинацией
+    ipcMain.handle('database:getAllPasses', async (event, page = 1, limit = 50) => {
+        try {
+            const result = await db.getAllPasses(page, limit);
+            return result || { passes: [], total: 0 };
+        } catch (error) {
+            console.error('Ошибка в обработчике getAllPasses:', error);
+            return { passes: [], total: 0 };
+        }
+    });
+
+    // Поиск пропусков
+    ipcMain.handle('database:searchPasses', async (event, searchTerm) => {
+        try {
+            const result = await db.searchPasses(searchTerm);
+            return result || [];
+        } catch (error) {
+            console.error('Ошибка в обработчике searchPasses:', error);
+            return [];
+        }
+    });
+
+    // Удалить пропуск
+    ipcMain.handle('database:deletePass', async (event, id) => {
+        try {
+            const result = await db.deletePass(id);
+            return result || { changes: 0 };
+        } catch (error) {
+            console.error('Ошибка в обработчике deletePass:', error);
+            return { changes: 0, error: error.message };
+        }
+    });
+
+    // Обновить пропуск
+    ipcMain.handle('database:updatePass', async (event, id, data) => {
+        try {
+            const result = await db.updatePass(id, data);
+            return result || { changes: 0 };
+        } catch (error) {
+            console.error('Ошибка в обработчике updatePass:', error);
+            return { changes: 0, error: error.message };
+        }
     });
 }
 
