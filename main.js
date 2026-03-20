@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const Database = require('./database');
 
 let mainWindow;
@@ -28,10 +29,26 @@ function createWindow() {
     // mainWindow.webContents.openDevTools();
 }
 
-// Инициализация базы данных
+// В main.js, измените initDatabase функцию:
 function initDatabase() {
-    db = new Database();
-    
+    try {
+        db = new Database();
+        
+        // Ждем инициализации базы данных
+        db.initPromise.then(() => {
+            console.log('База данных инициализирована успешно');
+            
+            // Все обработчики регистрируем здесь, после инициализации
+            registerHandlers();
+        }).catch(err => {
+            console.error('Ошибка инициализации базы данных:', err);
+        });
+    } catch (error) {
+        console.error('Критическая ошибка инициализации базы данных:', error);
+    }
+}
+
+function registerHandlers() {
     // Обработчики для номеров пропусков
     ipcMain.handle('database:getNextPassNumber', async () => {
         return await db.getNextPassNumber();
@@ -50,142 +67,107 @@ function initDatabase() {
         return await db.getPresenters();
     });
     
-    ipcMain.handle('database:getOrganizations', async () => {
-        return await db.getOrganizations();
-    });
-    
-    ipcMain.handle('database:getVehicles', async () => {
-        return await db.getVehicles();
-    });
-    
-    ipcMain.handle('database:getResponsibles', async () => {
-        return await db.getResponsibles();
-    });
-    
     ipcMain.handle('database:addPresenter', async (event, name) => {
         return await db.addPresenter(name);
-    });
-    
-    ipcMain.handle('database:addOrganization', async (event, name) => {
-        return await db.addOrganization(name);
-    });
-    
-    ipcMain.handle('database:addVehicle', async (event, data) => {
-        return await db.addVehicle(data);
-    });
-    
-    ipcMain.handle('database:addResponsible', async (event, data) => {
-        return await db.addResponsible(data);
     });
     
     ipcMain.handle('database:updatePresenter', async (event, id, name) => {
         return await db.updatePresenter(id, name);
     });
     
-    ipcMain.handle('database:updateOrganization', async (event, id, name) => {
-        return await db.updateOrganization(id, name);
-    });
-    
-    ipcMain.handle('database:updateVehicle', async (event, id, data) => {
-        return await db.updateVehicle(id, data);
-    });
-    
-    ipcMain.handle('database:updateResponsible', async (event, id, data) => {
-        return await db.updateResponsible(id, data);
-    });
-    
     ipcMain.handle('database:deletePresenter', async (event, id) => {
         return await db.deletePresenter(id);
+    });
+    
+    // Обработчики для организаций
+    ipcMain.handle('database:getOrganizations', async () => {
+        return await db.getOrganizations();
+    });
+    
+    ipcMain.handle('database:addOrganization', async (event, name) => {
+        return await db.addOrganization(name);
+    });
+    
+    ipcMain.handle('database:updateOrganization', async (event, id, name) => {
+        return await db.updateOrganization(id, name);
     });
     
     ipcMain.handle('database:deleteOrganization', async (event, id) => {
         return await db.deleteOrganization(id);
     });
     
+    // Обработчики для транспорта
+    ipcMain.handle('database:getVehicles', async () => {
+        return await db.getVehicles();
+    });
+    
+    ipcMain.handle('database:addVehicle', async (event, data) => {
+        return await db.addVehicle(data);
+    });
+    
+    ipcMain.handle('database:updateVehicle', async (event, id, data) => {
+        return await db.updateVehicle(id, data);
+    });
+    
     ipcMain.handle('database:deleteVehicle', async (event, id) => {
         return await db.deleteVehicle(id);
+    });
+    
+    // Обработчики для ответственных
+    ipcMain.handle('database:getResponsibles', async () => {
+        return await db.getResponsibles();
+    });
+    
+    ipcMain.handle('database:addResponsible', async (event, data) => {
+        return await db.addResponsible(data);
+    });
+    
+    ipcMain.handle('database:updateResponsible', async (event, id, data) => {
+        return await db.updateResponsible(id, data);
     });
     
     ipcMain.handle('database:deleteResponsible', async (event, id) => {
         return await db.deleteResponsible(id);
     });
     
+    // Обработчики для пропусков
     ipcMain.handle('database:savePass', async (event, data) => {
         return await db.savePass(data);
     });
-
-    // ========== НОВЫЕ ОБРАБОТЧИКИ ДЛЯ ИСТОРИИ ПРОПУСКОВ ==========
     
-    // Получить последние пропуски
     ipcMain.handle('database:getRecentPasses', async (event, limit = 50) => {
-        try {
-            const result = await db.getRecentPasses(limit);
-            return result || [];
-        } catch (error) {
-            console.error('Ошибка в обработчике getRecentPasses:', error);
-            return [];
-        }
+        return await db.getRecentPasses(limit);
     });
-
-    // Получить пропуск по ID
+    
     ipcMain.handle('database:getPassById', async (event, id) => {
-        try {
-            const result = await db.getPassById(id);
-            return result || null;
-        } catch (error) {
-            console.error('Ошибка в обработчике getPassById:', error);
-            return null;
-        }
+        return await db.getPassById(id);
     });
-
-    // Получить все пропуски с пагинацией
+    
     ipcMain.handle('database:getAllPasses', async (event, page = 1, limit = 50) => {
-        try {
-            const result = await db.getAllPasses(page, limit);
-            return result || { passes: [], total: 0 };
-        } catch (error) {
-            console.error('Ошибка в обработчике getAllPasses:', error);
-            return { passes: [], total: 0 };
-        }
+        return await db.getAllPasses(page, limit);
     });
-
-    // Поиск пропусков
+    
     ipcMain.handle('database:searchPasses', async (event, searchTerm) => {
-        try {
-            const result = await db.searchPasses(searchTerm);
-            return result || [];
-        } catch (error) {
-            console.error('Ошибка в обработчике searchPasses:', error);
-            return [];
-        }
+        return await db.searchPasses(searchTerm);
     });
-
-    // Удалить пропуск
+    
     ipcMain.handle('database:deletePass', async (event, id) => {
-        try {
-            const result = await db.deletePass(id);
-            return result || { changes: 0 };
-        } catch (error) {
-            console.error('Ошибка в обработчике deletePass:', error);
-            return { changes: 0, error: error.message };
-        }
+        return await db.deletePass(id);
     });
-
-    // Обновить пропуск
+    
     ipcMain.handle('database:updatePass', async (event, id, data) => {
-        try {
-            const result = await db.updatePass(id, data);
-            return result || { changes: 0 };
-        } catch (error) {
-            console.error('Ошибка в обработчике updatePass:', error);
-            return { changes: 0, error: error.message };
-        }
+        return await db.updatePass(id, data);
     });
+    
+    console.log('Все обработчики базы данных зарегистрированы');
 }
 
 app.whenReady().then(() => {
-    initDatabase();
-    createWindow();
+    // Небольшая задержка для гарантии инициализации
+    setTimeout(() => {
+        initDatabase();
+        createWindow();
+    }, 100);
 
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) {

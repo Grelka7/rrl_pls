@@ -3,45 +3,54 @@
   "version": "1.0.0",
   "description": "My Electron App",
   "main": "main.js",
+  "author": {
+    "name": "Your Name",
+    "email": "your.email@example.com"
+  },
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder"
+    "dist": "electron-builder",
+    "dist:linux": "electron-builder --linux",
+    "dist:win": "electron-builder --win",
+    "postinstall": "electron-builder install-app-deps"
   },
   "build": {
     "asar": true,
     "appId": "com.example.myapp",
     "productName": "Vac Electron",
     "linux": {
-      "target": [
-        "AppImage"
-      ],
-      "category": "Utility"
+      "target": ["AppImage", "deb"],
+      "category": "Utility",
+      "icon": "build/icon.png",
+      "maintainer": "Your Name <your.email@example.com>"
     },
     "win": {
       "icon": "build/icon.ico",
-      "target": [
-        "nsis"
-      ]
+      "target": ["nsis"]
     },
     "directories": {
       "output": "dist"
     },
+    "files": [
+      "**/*",
+      "!dist/**/*",
+      "!node_modules/.cache/**/*"
+    ],
     "extraResources": [
       {
-        "from": "database.sqlite",
-        "to": "database.sqlite"
+        "from": ".",
+        "to": ".",
+        "filter": ["database.sqlite"]
       }
     ]
   },
   "dependencies": {
-    "sqlite3": "^5.0.2"
+    "sqlite3": "5.1.6"
   },
   "devDependencies": {
-    "asar": "^3.2.0",
-    "electron": "^12.2.3",
-    "electron-builder": "^22.14.13"
+    "electron": "^25.9.0",
+    "electron-builder": "^24.9.1"
   },
   "keywords": [],
-  "author": "",
   "license": "ISC"
 }
