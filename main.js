@@ -1,186 +1,83 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const path = require('path');
-const fs = require('fs');
+const fs = require('fs/promises');
 const Database = require('./database');
+const model = require('./protocol-data.json');
+const { resolveForm, makeAct, makeProtocol } = require('./documents');
 
-let mainWindow;
-let db;
+let database;
+let window;
 
-function createWindow() {
-    mainWindow = new BrowserWindow({
-        width: 479,
-        height: 774,
-        autoHideMenuBar: true,
-        icon: path.join(__dirname, 'icon.png'),
-        webPreferences: {
-            nodeIntegration: true,
-            contextIsolation: false,
-            enableRemoteModule: true
-        }
-    });
-
-    // Полностью удаляем меню
-    mainWindow.setMenu(null);
-    
-    // Загружаем index.html
-    mainWindow.loadFile('index.html');
-    
-    // Открываем DevTools для отладки (раскомментируйте при необходимости)
-    // mainWindow.webContents.openDevTools();
+function openWindow() {
+  window = new BrowserWindow({
+    width: 1240, height: 850, minWidth: 840, minHeight: 610,
+    backgroundColor: '#f5f6f1', autoHideMenuBar: true,
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true }
+  });
+  window.setMenu(null);
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.on('will-navigate', event => event.preventDefault());
+  window.loadFile(path.join(__dirname, 'index.html'));
 }
 
-// В main.js, измените initDatabase функцию:
-function initDatabase() {
+async function makeFolder(parent, name) {
+  for (let n = 1; ; n++) {
+    const dir = path.join(parent, n === 1 ? name : name + ' (' + n + ')');
     try {
-        db = new Database();
-        
-        // Ждем инициализации базы данных
-        db.initPromise.then(() => {
-            console.log('База данных инициализирована успешно');
-            
-            // Все обработчики регистрируем здесь, после инициализации
-            registerHandlers();
-        }).catch(err => {
-            console.error('Ошибка инициализации базы данных:', err);
-        });
+      await fs.mkdir(dir);
+      return dir;
     } catch (error) {
-        console.error('Критическая ошибка инициализации базы данных:', error);
+      if (error.code !== 'EEXIST') throw error;
     }
+  }
 }
 
-function registerHandlers() {
-    // Обработчики для номеров пропусков
-    ipcMain.handle('database:getNextPassNumber', async () => {
-        return await db.getNextPassNumber();
-    });
-    
-    ipcMain.handle('database:updatePassNumber', async (event, newNumber) => {
-        return await db.updatePassNumber(newNumber);
-    });
-    
-    ipcMain.handle('database:getMaxPassNumber', async () => {
-        return await db.getMaxPassNumber();
-    });
-    
-    // Обработчики для предъявителей
-    ipcMain.handle('database:getPresenters', async () => {
-        return await db.getPresenters();
-    });
-    
-    ipcMain.handle('database:addPresenter', async (event, name) => {
-        return await db.addPresenter(name);
-    });
-    
-    ipcMain.handle('database:updatePresenter', async (event, id, name) => {
-        return await db.updatePresenter(id, name);
-    });
-    
-    ipcMain.handle('database:deletePresenter', async (event, id) => {
-        return await db.deletePresenter(id);
-    });
-    
-    // Обработчики для организаций
-    ipcMain.handle('database:getOrganizations', async () => {
-        return await db.getOrganizations();
-    });
-    
-    ipcMain.handle('database:addOrganization', async (event, name) => {
-        return await db.addOrganization(name);
-    });
-    
-    ipcMain.handle('database:updateOrganization', async (event, id, name) => {
-        return await db.updateOrganization(id, name);
-    });
-    
-    ipcMain.handle('database:deleteOrganization', async (event, id) => {
-        return await db.deleteOrganization(id);
-    });
-    
-    // Обработчики для транспорта
-    ipcMain.handle('database:getVehicles', async () => {
-        return await db.getVehicles();
-    });
-    
-    ipcMain.handle('database:addVehicle', async (event, data) => {
-        return await db.addVehicle(data);
-    });
-    
-    ipcMain.handle('database:updateVehicle', async (event, id, data) => {
-        return await db.updateVehicle(id, data);
-    });
-    
-    ipcMain.handle('database:deleteVehicle', async (event, id) => {
-        return await db.deleteVehicle(id);
-    });
-    
-    // Обработчики для ответственных
-    ipcMain.handle('database:getResponsibles', async () => {
-        return await db.getResponsibles();
-    });
-    
-    ipcMain.handle('database:addResponsible', async (event, data) => {
-        return await db.addResponsible(data);
-    });
-    
-    ipcMain.handle('database:updateResponsible', async (event, id, data) => {
-        return await db.updateResponsible(id, data);
-    });
-    
-    ipcMain.handle('database:deleteResponsible', async (event, id) => {
-        return await db.deleteResponsible(id);
-    });
-    
-    // Обработчики для пропусков
-    ipcMain.handle('database:savePass', async (event, data) => {
-        return await db.savePass(data);
-    });
-    
-    ipcMain.handle('database:getRecentPasses', async (event, limit = 50) => {
-        return await db.getRecentPasses(limit);
-    });
-    
-    ipcMain.handle('database:getPassById', async (event, id) => {
-        return await db.getPassById(id);
-    });
-    
-    ipcMain.handle('database:getAllPasses', async (event, page = 1, limit = 50) => {
-        return await db.getAllPasses(page, limit);
-    });
-    
-    ipcMain.handle('database:searchPasses', async (event, searchTerm) => {
-        return await db.searchPasses(searchTerm);
-    });
-    
-    ipcMain.handle('database:deletePass', async (event, id) => {
-        return await db.deletePass(id);
-    });
-    
-    ipcMain.handle('database:updatePass', async (event, id, data) => {
-        return await db.updatePass(id, data);
-    });
-    
-    console.log('Все обработчики базы данных зарегистрированы');
+async function exportFiles(form) {
+  const values = resolveForm(form, await database.catalog());
+  const selection = await dialog.showOpenDialog(window, {
+    title: 'Куда сохранить акт и протокол?', buttonLabel: 'Сохранить комплект',
+    properties: ['openDirectory', 'createDirectory']
+  });
+  if (selection.canceled) return null;
+  const act = makeAct(values);
+  const protocol = makeProtocol(values);
+  const folder = await makeFolder(selection.filePaths[0], 'ППР Mini-Link ' + form.date);
+  const actFile = path.join(folder, 'Акт проверки Mini-Link TN.docx');
+  const protocolFile = path.join(folder, 'Протокол проверки Mini-Link TN.xlsx');
+  try {
+    await fs.writeFile(actFile, act);
+    await fs.writeFile(protocolFile, protocol);
+  } catch (error) {
+    await Promise.allSettled([fs.unlink(actFile), fs.unlink(protocolFile)]);
+    await fs.rmdir(folder).catch(() => {});
+    throw error;
+  }
+  return folder;
 }
 
-app.whenReady().then(() => {
-    // Небольшая задержка для гарантии инициализации
-    setTimeout(() => {
-        initDatabase();
-        createWindow();
-    }, 100);
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+  app.whenReady().then(async () => {
+    database = new Database(path.join(app.getPath('userData'), 'ppr.sqlite3'));
+    await database.init();
+    ipcMain.handle('load', async () => ({ catalog: await database.catalog(), draft: await database.draft(), model }));
+    ipcMain.handle('record-save', async (_, record) => { await database.saveRecord(record); return database.catalog(); });
+    ipcMain.handle('record-remove', async (_, id) => { await database.removeRecord(id); return database.catalog(); });
+    ipcMain.handle('draft-save', (_, form) => database.saveDraft(form));
+    ipcMain.handle('export', (_, form) => exportFiles(form));
+    openWindow();
+    app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) openWindow(); });
+  }).catch(error => {
+    dialog.showErrorBox('Не удалось открыть приложение ППР', error.message);
+    app.quit();
+  });
+  app.on('before-quit', () => database?.db.close());
+  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+}
 
-    app.on('activate', () => {
-        if (BrowserWindow.getAllWindows().length === 0) {
-            createWindow();
-        }
-    });
-});
-
-app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
-        if (db) {
-            db.close();
-        }
-        app.quit();
-    }
-});

@@ -1,7 +1,7 @@
 {
-  "name": "vac_electron",
+  "name": "ppr-pls",
   "version": "1.0.0",
-  "description": "My Electron App",
+  "description": "Оформление проверок Mini-Link TN",
   "main": "main.js",
   "author": {
     "name": "Your Name",
@@ -16,32 +16,33 @@
   },
   "build": {
     "asar": true,
-    "appId": "com.example.myapp",
-    "productName": "Vac Electron",
+    "appId": "ru.pprpls.desktop",
+    "productName": "ППР Mini-Link",
     "linux": {
-      "target": ["AppImage", "deb"],
+      "target": [
+        "AppImage",
+        "deb"
+      ],
       "category": "Utility",
       "icon": "build/icon.png",
       "maintainer": "Your Name <your.email@example.com>"
     },
     "win": {
-      "icon": "build/icon.ico",
-      "target": ["nsis"]
+      "target": [
+        "nsis"
+      ]
     },
     "directories": {
       "output": "dist"
     },
     "files": [
-      "**/*",
-      "!dist/**/*",
-      "!node_modules/.cache/**/*"
-    ],
-    "extraResources": [
-      {
-        "from": ".",
-        "to": ".",
-        "filter": ["database.sqlite"]
-      }
+      "*.js",
+      "*.html",
+      "*.css",
+      "protocol-data.json",
+      "templates/**/*",
+      "build/icon.png",
+      "!package_electron.json"
     ]
   },
   "dependencies": {
