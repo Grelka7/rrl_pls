@@ -34,10 +34,27 @@ class Database {
     try {
       await this.run('CREATE TABLE IF NOT EXISTS catalog (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL, detail TEXT NOT NULL, code TEXT NOT NULL, UNIQUE(kind,name,detail))');
       await this.run('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+      await this.run('CREATE TABLE IF NOT EXISTS inspections (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, date TEXT NOT NULL, data TEXT NOT NULL)');
+      const columns = await this.all('PRAGMA table_info(catalog)');
+      if (!columns.some(column => column.name === 'equipment')) {
+        await this.run("ALTER TABLE catalog ADD COLUMN equipment TEXT NOT NULL DEFAULT 'tn'");
+      }
+      const catalogDefinition = await this.all("SELECT sql FROM sqlite_master WHERE type='table' AND name='catalog'");
+      if (!catalogDefinition[0].sql.includes('UNIQUE(kind,name,detail,equipment)')) {
+        await this.run('CREATE TABLE catalog_new (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL, detail TEXT NOT NULL, code TEXT NOT NULL, equipment TEXT NOT NULL DEFAULT \'tn\', UNIQUE(kind,name,detail,equipment))');
+        await this.run('INSERT INTO catalog_new(id,kind,name,detail,code,equipment) SELECT id,kind,name,detail,code,equipment FROM catalog');
+        await this.run('DROP TABLE catalog');
+        await this.run('ALTER TABLE catalog_new RENAME TO catalog');
+      }
       const initialized = await this.all("SELECT 1 FROM settings WHERE key='initialized'");
       if (!initialized.length) {
         for (const record of seed) await this.run('INSERT INTO catalog(kind,name,detail,code) VALUES(?,?,?,?)', record);
         await this.run("INSERT INTO settings VALUES('initialized','1')");
+      }
+      await this.run('CREATE TABLE IF NOT EXISTS intervals (id INTEGER PRIMARY KEY, equipment TEXT NOT NULL, left_id INTEGER NOT NULL, right_id INTEGER NOT NULL, template_idx INTEGER NOT NULL, parameters TEXT NOT NULL, UNIQUE(equipment,left_id,right_id))');
+      if (!(await this.all("SELECT 1 FROM settings WHERE key='intervals-initialized'")).length) {
+        await this.seedIntervals();
+        await this.run("INSERT INTO settings VALUES('intervals-initialized','1')");
       }
       await this.run('COMMIT');
     } catch (error) {
@@ -46,35 +63,102 @@ class Database {
     }
   }
 
+  async seedIntervals() {
+    const models = {tn: require('./protocol-data.json'), ...require('./equipment-data.json')};
+    const pairs = {
+      tn: [['УКПГ ГГП','г. Губкинский'],['УКПГ ГГП','УППГ ГГП'],['УППГ ГГП','ЗТГП']],
+      micro: [['UPPG','GMP2B'],['GMP2A','GMP3B'],['GMP3A','GMP4B'],['GMP4A','GMP5B'],['GMP5A','GMP6B'],['GMP6A','KGP']],
+      mik: [['КГП (Вост. купол)','КГП (Сев. купол)'],['КГП (Вост. купол)','КГП (Зап. купол)']]
+    };
+    for (const [type, links] of Object.entries(pairs)) {
+      for (const [i, names] of links.entries()) {
+        const ids = [];
+        for (const [side, name] of names.entries()) {
+          const key = side ? 'right' : 'left';
+          const rows = await this.all("SELECT id FROM catalog WHERE kind='site' AND equipment=? AND (name=? OR id=?) ORDER BY name=? DESC,id LIMIT 1",
+            [type, name, type === 'tn' ? models.tn.segments[i][key] : -1, name]);
+          const detail = type === 'micro' ? ({UPPG:'Муравленковское УППГ', KGP:'КГП (вост. купол)'}[name] || name.replace(/^GMP(\d)[AB]$/, 'ГМП$1')) : name;
+          const id = rows.length ? rows[0].id : await this.run("INSERT INTO catalog(kind,equipment,name,detail,code) VALUES('site',?,?,?,?)",[type,name,detail,name]);
+          ids.push(id);
+        }
+        const {refLabels,referenceLabels,...parameters} = models[type].segments[i];
+        await this.run('INSERT INTO intervals(equipment,left_id,right_id,template_idx,parameters) VALUES(?,?,?,?,?)',[type,...ids,i,JSON.stringify(parameters)]);
+      }
+    }
+  }
+
+  async intervals() {
+    const rows = await this.all('SELECT * FROM intervals ORDER BY id');
+    return rows.map(row => ({...JSON.parse(row.parameters), intervalId:row.id, equipment:row.equipment,
+      left:row.left_id, right:row.right_id, templateIndex:row.template_idx}));
+  }
+
+  async addInterval({equipment,left,right,prototype}) {
+    const intervals = await this.intervals();
+    const base = intervals.find(s => s.intervalId === prototype && s.equipment === equipment);
+    const sites = await this.all("SELECT id FROM catalog WHERE kind='site' AND equipment=? AND id IN (?,?)",[equipment,left,right]);
+    if (!base || sites.length !== 2) throw new Error('Выберите два разных узла и образец параметров');
+    if (intervals.some(s => s.equipment === equipment && [s.left,s.right].includes(left) && [s.left,s.right].includes(right))) throw new Error('Этот участок уже есть');
+    await this.run('INSERT INTO intervals(equipment,left_id,right_id,template_idx,parameters) VALUES(?,?,?,?,?)',
+      [equipment,left,right,base.templateIndex,JSON.stringify(base)]);
+    return this.intervals();
+  }
+
+  async saveIntervalParameters(segment) {
+    await this.run('UPDATE intervals SET parameters=? WHERE id=? AND left_id=? AND right_id=?',
+      [JSON.stringify(segment),segment.intervalId,segment.left,segment.right]);
+    return this.intervals();
+  }
+
   catalog() {
     return this.all('SELECT * FROM catalog ORDER BY name,id');
   }
 
-  async saveRecord({ id, kind, name, detail, code }) {
+  async saveRecord({ id, kind, name, detail, code, equipment = 'tn' }) {
+    if (kind === 'site' && !['tn', 'micro', 'mik'].includes(equipment)) throw new Error('Выберите тип оборудования');
     if (!['person', 'site'].includes(kind)) throw new Error('Неизвестный справочник');
+    if (id && kind === 'site' && (await this.all('SELECT 1 FROM intervals WHERE equipment<>? AND (left_id=? OR right_id=?)',[equipment,id,id])).length) throw new Error('Узел используется в участке другого типа');
     const fields = [name, detail, code].map(value => String(value ?? '').trim());
     if (!fields[0] || !fields[1] || (kind === 'site' && !fields[2])) throw new Error('Заполните все поля карточки');
     if (fields.some(value => value.length > 200)) throw new Error('Слишком длинное значение');
     try {
-      if (id) await this.run('UPDATE catalog SET name=?,detail=?,code=? WHERE id=? AND kind=?', [...fields, id, kind]);
-      else await this.run('INSERT INTO catalog(name,detail,code,kind) VALUES(?,?,?,?)', [...fields, kind]);
+      if (id) await this.run('UPDATE catalog SET name=?,detail=?,code=?,equipment=? WHERE id=? AND kind=?', [...fields, equipment, id, kind]);
+      else await this.run('INSERT INTO catalog(name,detail,code,kind,equipment) VALUES(?,?,?,?,?)', [...fields, kind, equipment]);
     } catch (error) {
       if (error.code === 'SQLITE_CONSTRAINT') throw new Error('Такая карточка уже есть в справочнике');
       throw error;
     }
   }
 
-  removeRecord(id) {
+  async removeRecord(id) {
+    if ((await this.all('SELECT 1 FROM intervals WHERE left_id=? OR right_id=?',[id,id])).length) throw new Error('Узел используется в справочнике участков');
     return this.run('DELETE FROM catalog WHERE id=?', [id]);
   }
 
-  async draft() {
-    const [row] = await this.all("SELECT value FROM settings WHERE key='draft'");
-    return row ? JSON.parse(row.value) : null;
+  history() {
+    return this.all('SELECT id, created_at, date, data FROM inspections ORDER BY id DESC');
+  }
+
+  saveInspection(data) {
+    return this.run('INSERT INTO inspections(date, data) VALUES (?, ?)', [data.date, JSON.stringify(data)]);
+  }
+
+  async inspection(id) {
+    const [row] = await this.all('SELECT data FROM inspections WHERE id=?', [id]);
+    if (!row) throw new Error('Запись не найдена');
+    return JSON.parse(row.data);
+  }
+
+  async drafts() {
+    const rows = await this.all("SELECT key,value FROM settings WHERE key IN ('draft','draft:tn','draft:micro','draft:mik')");
+    const drafts = {};
+    for (const row of rows) drafts[row.key === 'draft' ? 'tn' : row.key.slice(6)] = JSON.parse(row.value);
+    return drafts;
   }
 
   saveDraft(data) {
-    return this.run("INSERT OR REPLACE INTO settings(key,value) VALUES('draft',?)", [JSON.stringify(data)]);
+    if (!['tn','micro','mik'].includes(data.equipment)) throw new Error('Неизвестный тип оборудования');
+    return this.run("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)", ['draft:' + data.equipment, JSON.stringify(data)]);
   }
 }
 

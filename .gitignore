@@ -4,3 +4,5 @@ build/*
 !build/icon.png
 .env
 .DS_Store
+
+!build/icons/

@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Оформление проверок Mini-Link TN",
   "main": "main.js",
+  "desktopName": "ppr-pls.desktop",
   "author": {
     "name": "Your Name",
     "email": "your.email@example.com"
@@ -24,7 +25,10 @@
         "deb"
       ],
       "category": "Utility",
-      "icon": "build/icon.png",
+      "desktop": {
+        "StartupWMClass": "ppr-pls"
+      },
+      "icon": "build/icons",
       "maintainer": "Your Name <your.email@example.com>"
     },
     "win": {
@@ -42,7 +46,8 @@
       "protocol-data.json",
       "templates/**/*",
       "build/icon.png",
-      "!package_electron.json"
+      "!package_electron.json",
+      "equipment-data.json"
     ]
   },
   "dependencies": {

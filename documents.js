@@ -1,3 +1,4 @@
+const scopeWorkbook = require('./scope-workbook');
 const fs = require('fs');
 const path = require('path');
 const OfficeArchive = require('./office-archive');
@@ -26,7 +27,7 @@ function number(value, label) {
 function resolveForm(form, catalog) {
   const lookup = (id, kind, label) => {
     const item = catalog.find(entry => entry.id === Number(id) && entry.kind === kind);
-    if (!item) throw new Error('Выберите ' + label);
+    if (!item || (kind === 'site' && item.equipment !== 'tn')) throw new Error('Выберите ' + label);
     return item;
   };
   const date = new Date(form.date + 'T00:00:00Z');
@@ -35,9 +36,18 @@ function resolveForm(form, catalog) {
   }
   const people = [0, 1, 2].map(i => lookup(form.people[i], 'person', ['председателя', 'первого члена комиссии', 'второго члена комиссии'][i]));
   if (new Set(people.map(person => person.id)).size !== 3) throw new Error('Выберите трёх разных участников комиссии');
-  const worker = lookup(form.worker, 'person', 'исполнителя работ');
-  const segments = model.segments.map((base, index) => {
-    const input = form.segments[index];
+  const workers = [lookup(form.worker, 'person', 'исполнителя работ')];
+  if (form.worker2) {
+    const second = lookup(form.worker2, 'person', 'второго исполнителя работ');
+    if (second.id === workers[0].id) throw new Error('Выберите разных исполнителей');
+    workers.push(second);
+  }
+  const worker = { name: workers.map(person => person.name).join(', ') };
+  if (!form.segments?.length) throw new Error('Отметьте хотя бы один участок');
+  const segments = form.segments.map((input, index) => {
+    const templateIndex = input.templateIndex ?? index;
+    const base = model.segments[templateIndex];
+    if (!base) throw new Error('Шаблон участка не найден');
     const left = lookup(input.left, 'site', 'первый узел участка ' + (index + 1));
     const right = lookup(input.right, 'site', 'второй узел участка ' + (index + 1));
     if (left.id === right.id) throw new Error('На участке ' + (index + 1) + ' укажите два разных объекта');
@@ -54,7 +64,7 @@ function resolveForm(form, catalog) {
     }
     const reference = {};
     for (const key of Object.keys(base.reference)) reference[key] = number(input.reference[key], 'Справочные данные ' + key);
-    return { left, right, readings, reference, cables: input.cables, comment: input.comment || '' };
+    return { templateIndex, left, right, readings, reference, cables: input.cables, comment: input.comment || '' };
   });
   return { date, people, worker, segments, conclusion: plain(form.conclusion, 'Заключение комиссии') };
 }
@@ -78,23 +88,8 @@ function makeAct({ date, people, segments, conclusion }) {
   return archive.pack();
 }
 
-function sheetNames(segments) {
-  const used = new Set(['справочная информация']);
-  return segments.map(({ left, right }, i) => {
-    const pair = i === 0 ? [right, left] : [left, right];
-    const base = pair.map(site => site.code).join('-').replace(/[\\/:?*\[\]']/g, ' ').trim().slice(0, 31) || 'Участок';
-    let name = base;
-    for (let n = 2; used.has(name.toLocaleLowerCase('ru')); n++) {
-      const suffix = ' (' + n + ')';
-      name = base.slice(0, 31 - suffix.length) + suffix;
-    }
-    used.add(name.toLocaleLowerCase('ru'));
-    return name;
-  });
-}
-
 // Keep formatting and all untouched cells, including merged cells and drawings.
-function editCells(xml, values, names) {
+function editCells(xml, values) {
   const pending = new Set(Object.keys(values));
   const result = xml.replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, (original, attrs, body) => {
     const address = /\br="([A-Z]+\d+)"/.exec(attrs)?.[1];
@@ -105,14 +100,7 @@ function editCells(xml, values, names) {
       if (typeof value === 'number') return tag + '><v>' + value + '</v></c>';
       return tag + ' t="inlineStr"><is><t xml:space="preserve">' + escapeXml(value) + '</t></is></c>';
     }
-    if (!body?.includes('<f>')) return original;
-    return original.replace(/<f>(.*?)<\/f>/s, (_, formula) => {
-      const rewritten = formula.replace(/&apos;([^&]+)&apos;!/g, (ref, old) => {
-        const index = originalSheets.indexOf(old);
-        return index < 0 ? ref : '&apos;' + escapeXml(names[index]) + '&apos;!';
-      });
-      return '<f>' + rewritten + '</f>';
-    }).replace(/<v>[^<]*<\/v>/, '');
+    return body && /<f[\s>]/.test(body) ? original.replace(/<v>[^<]*<\/v>/, '') : original;
   });
   if (pending.size) throw new Error('В шаблоне отсутствуют ячейки ' + [...pending].join(', '));
   return result;
@@ -120,9 +108,9 @@ function editCells(xml, values, names) {
 
 function makeProtocol({ date, worker, segments }) {
   const archive = loadTemplate('protocol.xlsx');
-  const names = sheetNames(segments);
+  const i = segments[0].templateIndex;
   const reference = {};
-  segments.forEach((s, i) => {
+  segments.forEach(s => {
     const compact = i === 2;
     const cols = compact ? ['C', 'J', 'Q', 'X'] : ['Y', 'AF', 'AM', 'AT'];
     const totals = compact ? ['K', 'U'] : ['AG', 'AQ'];
@@ -143,19 +131,16 @@ function makeProtocol({ date, worker, segments }) {
     }
     cells[compact ? 'B40' : 'X40'] = +date / 86400000 + 25569;
     cells[compact ? 'J40' : 'AF40'] = worker.name;
-    archive.update('xl/worksheets/sheet' + (i + 1) + '.xml', xml => editCells(xml, cells, names));
+    archive.update('xl/worksheets/sheet' + (i + 1) + '.xml', xml => editCells(xml, cells));
     Object.assign(reference, s.reference);
     for (const [address, pattern] of Object.entries(model.segments[i].refLabels)) {
       reference[address] = pattern.replace(/\{(left|right)\}/g, (_, side) => s[side].name);
     }
   });
-  archive.update('xl/worksheets/sheet4.xml', xml => editCells(xml, reference, names));
-  archive.update('xl/workbook.xml', xml => xml.replace(/(<sheet name=")([^"]+)(")/g, (whole, start, old, end) => {
-    const index = originalSheets.indexOf(old);
-    return index < 0 ? whole : start + escapeXml(names[index]) + end;
-  }).replace('<calcPr/>', '<calcPr calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/>'));
+  archive.update('xl/worksheets/sheet4.xml', xml => editCells(xml, reference));
+  scopeWorkbook(archive, i, originalSheets, [[26,47],[2,23],[50,75]][i]);
   return archive.pack();
 }
 
-module.exports = { resolveForm, makeAct, makeProtocol };
+module.exports = { resolveForm, makeAct, makeProtocol, editCells };
 
