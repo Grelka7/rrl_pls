@@ -6,6 +6,8 @@ const model = require('./protocol-data.json');
 const equipmentData = require('./equipment-data.json');
 const { resolveForm, makeAct, makeProtocol } = require('./documents');
 const extraDocuments = require('./extra-documents');
+const importedDocuments = require('./imported-documents');
+const importedProtocols = require('./imported-protocols.json');
 
 if (process.platform === 'linux') {
   const profile = app.getPath('userData');
@@ -50,23 +52,33 @@ async function catalogFor(form) {
 }
 
 async function exportFiles(form) {
+  const imported = form.equipment === 'tn' && form.segments?.some(segment => segment.source);
   const extra = form.equipment && form.equipment !== 'tn';
   const catalog = await catalogFor(form);
-  const values = extra ? extraDocuments.resolveForm(form, catalog) : resolveForm(form, catalog);
+  const values = imported ? importedDocuments.resolveImportedForm(form, catalog) : extra ? extraDocuments.resolveForm(form, catalog) : resolveForm(form, catalog);
   const selection = await dialog.showOpenDialog(window, {
     title: 'Куда сохранить акт и протокол?', buttonLabel: 'Сохранить комплект',
     properties: ['openDirectory', 'createDirectory']
   });
   if (selection.canceled) return null;
   const label = { tn:'Mini Link TN', micro:'Micro Link GS', mik:'МИК-РЛ' }[form.equipment || 'tn'];
-  const act = extra ? extraDocuments.makeAct(values) : makeAct(values);
+  const act = imported ? importedDocuments.makeImportedAct(values) : extra ? extraDocuments.makeAct(values) : makeAct(values);
   const files = [['Акт проверки ' + label + '.docx', act]];
-  values.segments.forEach((s, i) => {
-    const pair = (s.left.name + ' — ' + s.right.name).replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').slice(0, 75);
-    const single = {...values, segments:[s]};
-    const protocol = extra ? extraDocuments.makeProtocol(single) : makeProtocol(single);
-    files.push([`Протокол ${i+1}. ${pair}.${form.equipment === 'micro' ? 'docx' : 'xlsx'}`, protocol]);
-  });
+  if (imported) {
+    const outputs = importedDocuments.makeProtocolFiles({ ...form, segments:values.segments,
+      workerName:[values.worker.name, values.worker2?.name].filter(Boolean).join(', ') }, importedProtocols, path.join(__dirname, 'templates', 'imported'));
+    const sourceLabels = { noyabrsk:'Ноябрьск', ggp:'ГГП', gubkinsky:'Губкинский', vyagp:'ВяГП' };
+    for (const output of outputs) {
+      const heading = output.sections.some(sheet => values.segments.some(segment => segment.sheet === sheet && /Mini-Link E/.test(segment.equipmentHeading))) ? 'Mini-Link E' : 'Mini-Link TN';
+      const pair = outputs.length > 1 ? ' (' + (sourceLabels[output.source] || output.source) + ')' : '';
+      files.push([`Протокол проверки ${heading}${pair}.xlsx`, output.bytes]);
+    }
+  } else values.segments.forEach((s, i) => {
+      const pair = (s.left.name + ' — ' + s.right.name).replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').slice(0, 75);
+      const single = {...values, segments:[s]};
+      const protocol = extra ? extraDocuments.makeProtocol(single) : makeProtocol(single);
+      files.push([`Протокол ${i+1}. ${pair}.${form.equipment === 'micro' ? 'docx' : 'xlsx'}`, protocol]);
+    });
   const folder = await makeFolder(selection.filePaths[0], 'ППР ' + label + ' ' + form.date);
   try {
     for (const [name,bytes] of files) await fs.writeFile(path.join(folder,name), bytes);
@@ -89,6 +101,7 @@ if (!app.requestSingleInstanceLock()) {
     database = new Database(path.join(app.getPath('userData'), 'ppr.sqlite3'));
     await database.init();
     ipcMain.handle('load', async () => ({ catalog: await database.catalog(), intervals: await database.intervals(), drafts: await database.drafts(), model, equipmentData }));
+    ipcMain.handle('interval-remove', (_, id) => database.removeInterval(id));
     ipcMain.handle('interval-add', (_, data) => database.addInterval(data));
     ipcMain.handle('interval-parameters', (_, data) => database.saveIntervalParameters(data));
     ipcMain.handle('record-save', async (_, record) => { await database.saveRecord(record); return database.catalog(); });
@@ -98,7 +111,8 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('history-get', (_, id) => database.inspection(id));
     ipcMain.handle('history-save', async (_, form) => {
       const catalog = await catalogFor(form);
-      if (form.equipment && form.equipment !== 'tn') extraDocuments.resolveForm(form, catalog);
+      if (form.equipment === 'tn' && form.segments?.some(segment => segment.source)) importedDocuments.resolveImportedForm(form, catalog);
+      else if (form.equipment && form.equipment !== 'tn') extraDocuments.resolveForm(form, catalog);
       else resolveForm(form, catalog);
       await database.saveInspection({ ...form, catalogSnapshot: catalog });
       return database.history();

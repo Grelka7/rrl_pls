@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('ppr', {
+  removeInterval: id => ipcRenderer.invoke('interval-remove', id),
   addInterval: data => ipcRenderer.invoke('interval-add', data),
   saveInterval: data => ipcRenderer.invoke('interval-parameters', data),
   load: () => ipcRenderer.invoke('load'),

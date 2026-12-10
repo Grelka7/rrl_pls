@@ -16,7 +16,7 @@ const referenceLabels = {
 const equipmentNames = {tn:'Mini Link TN', micro:'Micro Link GS', mik:'МИК-РЛ'};
 let catalog, model, form, history = [], models, forms = {}, equipment = 'tn';
 let nav = 'form', tab = 'general', segmentIndex = 0, dirty = false, busy = false;
-let editing, removing, noticeTimer, intervals = [];
+let editing, removing, removingInterval = false, noticeTimer, intervals = [];
 const unchecked = new WeakMap();
 const formCatalog = () => {
   const saved = form?.catalogSnapshot || [];
@@ -102,7 +102,8 @@ function intervalPicker() {
     <div class="link-list">${links.map(s => {
       const key = intervalKey(s), index = form.segments.findIndex(item => intervalKey(item) === key);
       return `<div class="link-row"><label><input type="checkbox" data-link="${esc(key)}" ${index >= 0 ? 'checked' : ''}>${esc(route(s))}</label>
-      ${index < 0 ? '' : `<button class="secondary" data-route="${index}" aria-pressed="${index === segmentIndex}">Измерения</button>`}</div>`;
+      <div class="row-actions">${index < 0 ? '' : `<button class="secondary" data-route="${index}" aria-pressed="${index === segmentIndex}">Измерения</button>`}
+      ${s.intervalId && known.has(key) ? `<button class="danger" data-remove-interval="${s.intervalId}">Удалить</button>` : ''}</div></div>`;
     }).join('')}</div></section>`;
 }
 
@@ -128,8 +129,27 @@ function protocolView() {
   const picker = intervalPicker();
   if (!form.segments.length) return picker;
   const s = form.segments[segmentIndex];
-  const heading = `<section class="card card-head"><h2>${esc(route(s))}</h2>${s.intervalId ? '<button class="secondary" data-defaults>Запомнить параметры участка</button>' : ''}</section>`;
-  return `<div class="stack">${picker}${heading}${equipment === 'tn' ? tnMeasurements(s) : extraProtocolView()}</div>`;
+  const heading = `<section class="card card-head"><div><h2>${esc(route(s))}</h2>${s.source ? `<p class="hint">${esc(s.equipmentHeading)} · исходный лист «${esc(s.sheet)}»</p>` : ''}</div>${s.intervalId ? '<button class="secondary" data-defaults>Запомнить параметры участка</button>' : ''}</section>`;
+  return `<div class="stack">${picker}${heading}${s.source ? importedMeasurements(s) : equipment === 'tn' ? tnMeasurements(s) : extraProtocolView()}</div>`;
+}
+
+function importedMeasurements(s) {
+  const numeric = value => typeof value === 'number' || (typeof value === 'string' && /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(value.trim()));
+  const cellInput = (address, value, label) => `<td><input aria-label="${esc(label)}" data-import-cell="${esc(address)}" inputmode="${numeric(value) ? 'decimal' : 'text'}" value="${esc(value ?? '')}"></td>`;
+  const params = s.paramRows.map(row => `<tr><th scope="row">${esc(row.label)}${row.unit && row.unit !== '─' ? `<small>${esc(row.unit)}</small>` : ''}</th>${row.addresses.map((address, i) => {
+    const original = row.values[i];
+    return typeof original === 'string' && original.startsWith('=')
+      ? '<td><input aria-label="Результат расчёта Excel" value="Расчёт в Excel" readonly></td>'
+      : cellInput(address, s.values?.[address] ?? original, row.label + ' · модуль ' + (i % 2 + 1));
+  }).join('')}</tr>`).join('');
+  const counters = s.counterRows.map(row => `<tr><th scope="row">${esc(row.label)}</th>${row.values.map((item, i) => cellInput(item.address, s.values?.[item.address] ?? item.value, row.label + ' · узел ' + (i + 1))).join('')}</tr>`).join('');
+  const checks = s.checkRows.map(row => `<tr><th scope="row">${esc(row.label)}</th>${row.marks.map((item, i) => `<td><label class="field compact-field">${esc(i % 2 ? siteName(s.right) : siteName(s.left))}<select aria-label="${esc(row.label)} · ${esc(i % 2 ? siteName(s.right) : siteName(s.left))}" data-import-cell="${esc(item.address)}">${['√','─',''].map(value => `<option value="${esc(value)}" ${(s.values?.[item.address] ?? item.value) === value ? 'selected' : ''}>${value === '√' ? 'Проверено' : value === '─' ? 'Не применяется' : 'Без отметки'}</option>`).join('')}</select></label></td>`).join('')}</tr>`).join('');
+  return `<div class="stack">
+    <section class="card"><h2>Параметры аппаратуры</h2><div class="scroll-table"><table class="measure"><thead><tr><th>Параметр</th>${s.paramRows[0]?.addresses.map((_,i) => `<th>${esc(i < 2 ? siteName(s.left) : siteName(s.right))} · модуль ${i % 2 + 1}</th>`).join('')}</tr></thead><tbody>${params}</tbody></table></div></section>
+    ${checks ? `<section class="card"><h2>Контроль аппаратуры</h2><div class="scroll-table"><table class="measure"><thead><tr><th>Проверка</th><th>${esc(siteName(s.left))}</th><th>${esc(siteName(s.right))}</th></tr></thead><tbody>${checks}</tbody></table></div></section>` : ''}
+    ${counters ? `<section class="card"><h2>Параметры цифрового сигнала</h2><div class="scroll-table"><table class="measure"><thead><tr><th>Параметр</th>${s.counterRows[0].values.map((_,i)=>`<th>${esc(i ? siteName(s.right) : siteName(s.left))}</th>`).join('')}</tr></thead><tbody>${counters}</tbody></table></div></section>` : ''}
+    <section class="card"><h2>Комментарии и наблюдения</h2><textarea rows="3" maxlength="1200" aria-label="Комментарии по участку" data-import-comment>${esc(s.comment || '')}</textarea></section>
+    </div>`;
 }
 
 function tnMeasurements(s) {
@@ -227,7 +247,18 @@ $('#record-form').addEventListener('submit',async e => {
 $('#confirm-delete').onclick = async () => {
   $('#confirm-delete').disabled = true;
   try {
-    catalog = await window.ppr.removeRecord(removing);
+    if (removingInterval) {
+      intervals = await window.ppr.removeInterval(removing);
+      const index = form.segments.findIndex(s => s.intervalId === removing);
+      if (index >= 0) {
+        form.segments.splice(index, 1);
+        segmentIndex = Math.max(0, Math.min(segmentIndex, form.segments.length - 1));
+        markDirty();
+      }
+      unchecked.get(form)?.delete(String(removing));
+    } else {
+      catalog = await window.ppr.removeRecord(removing);
+    }
     $('#delete-dialog').close();
     render();
   } catch (error) { notify(report(error),true); }
@@ -238,6 +269,14 @@ document.addEventListener('click', e => {
   const button = e.target.closest('button');
   if (!button || !form) return;
   const d=button.dataset;
+  if ('removeInterval' in d) {
+    removingInterval = true;
+    removing = Number(d.removeInterval);
+    const link = intervals.find(item => item.intervalId === removing);
+    $('#delete-name').textContent = route(link) + '. Участок будет удалён из справочника.';
+    $('#delete-dialog').showModal();
+    return;
+  }
   if ('newInterval' in d) {
     editing = {kind:'interval'};
     const sites = catalog.filter(x => x.kind === 'site' && x.equipment === equipment);
@@ -259,6 +298,7 @@ document.addEventListener('click', e => {
   if ('close' in d) { $('#record-dialog').close(); return; }
   if ('add' in d || 'edit' in d) { showEditor(Number(d.edit)); return; }
   if ('remove' in d) {
+    removingInterval = false;
     removing=Number(d.remove);
     $('#delete-name').textContent = find(removing).name + '. Если запись выбрана в карточке, потребуется выбрать замену.';
     $('#delete-dialog').showModal();
@@ -320,6 +360,8 @@ $('#workspace').addEventListener('input',e => {
   else if ('person' in d) form.people[Number(d.person)]=Number(el.value);
   else if (d.end) s[d.end]=Number(el.value);
   else if ('row' in d) s.readings[d.row][Number(d.col)]=el.value;
+  else if (d.importCell) s.values[d.importCell]=el.value;
+  else if ('importComment' in d) s.comment=el.value;
   else if (d.ref) s.reference[d.ref]=el.value;
   else if ('comment' in d) s.comment=el.value;
   else if ('cable' in d) s.cables[Number(d.cable)]=el.value === '1';

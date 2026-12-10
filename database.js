@@ -1,4 +1,5 @@
 const sqlite3 = require('sqlite3');
+const importedProtocols = require('./imported-protocols.json');
 
 const seed = [
   ['site', 'г. Губкинский', 'г. Губкинский', 'ГУС'],
@@ -56,6 +57,50 @@ class Database {
         await this.seedIntervals();
         await this.run("INSERT INTO settings VALUES('intervals-initialized','1')");
       }
+      if (!(await this.all("SELECT 1 FROM settings WHERE key='protocol-import-v1'")).length) {
+        // Replace the previous Mini-Link TN samples with all source protocol intervals.
+        await this.run("DELETE FROM intervals WHERE equipment='tn'");
+        await this.run("DELETE FROM catalog WHERE kind='site' AND equipment='tn'");
+        const nodeIds = new Map();
+        for (const section of importedProtocols) {
+          for (const rawName of section.nodes) {
+            const name = String(rawName).trim();
+            if (!name || nodeIds.has(name)) continue;
+            const code = name.replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 25) || 'TN';
+            const id = await this.run("INSERT INTO catalog(kind,equipment,name,detail,code) VALUES('site','tn',?,?,?)", [name, name, code]);
+            nodeIds.set(name, id);
+          }
+        }
+        for (const [index, section] of importedProtocols.entries()) {
+          const values = {};
+          for (const row of section.paramRows) row.addresses.forEach((address, i) => {
+            const value = row.values[i];
+            if (value !== undefined && !(typeof value === 'string' && value.startsWith('='))) values[address] = value;
+          });
+          for (const row of section.counterRows) row.values.forEach(item => { values[item.address] = item.value; });
+          for (const row of section.checkRows) row.marks.forEach(item => { values[item.address] = item.value; });
+          if (section.commentRow) {
+            for (const [address, value] of Object.entries(section.cells)) {
+              const row = Number(address.match(/^A(\d+)$/)?.[1]);
+              if (row > section.commentRow && row <= section.commentRow + 4) values[address] = value;
+            }
+          }
+          const left = nodeIds.get(String(section.nodes[0]).trim());
+          const right = nodeIds.get(String(section.nodes[1]).trim());
+          const parameters = { ...section, values, comment:section.comment || '' };
+          await this.run('INSERT INTO intervals(equipment,left_id,right_id,template_idx,parameters) VALUES(?,?,?,?,?)',
+            ['tn', left, right, index, JSON.stringify(parameters)]);
+        }
+        const people = await this.all("SELECT id FROM catalog WHERE kind='person' ORDER BY id LIMIT 3");
+        const personIds = people.map(person => person.id);
+        const today = new Date();
+        const date = [today.getFullYear(), String(today.getMonth()+1).padStart(2,'0'), String(today.getDate()).padStart(2,'0')].join('-');
+        const initialForm = { equipment:'tn', date, worker:personIds[1] || personIds[0] || 0, worker2:0,
+          people:[personIds[0] || 0,personIds[1] || 0,personIds[2] || 0], segments:[],
+          conclusion:'Проверка выполнена по параметрам исходных протоколов.' };
+        await this.run("INSERT OR REPLACE INTO settings(key,value) VALUES('draft:tn',?)", [JSON.stringify(initialForm)]);
+        await this.run("INSERT INTO settings(key,value) VALUES('protocol-import-v1','1')");
+      }
       await this.run('COMMIT');
     } catch (error) {
       await this.run('ROLLBACK');
@@ -101,6 +146,11 @@ class Database {
     if (intervals.some(s => s.equipment === equipment && [s.left,s.right].includes(left) && [s.left,s.right].includes(right))) throw new Error('Этот участок уже есть');
     await this.run('INSERT INTO intervals(equipment,left_id,right_id,template_idx,parameters) VALUES(?,?,?,?,?)',
       [equipment,left,right,base.templateIndex,JSON.stringify(base)]);
+    return this.intervals();
+  }
+
+  async removeInterval(id) {
+    await this.run('DELETE FROM intervals WHERE id=?', [id]);
     return this.intervals();
   }
 

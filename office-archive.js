@@ -48,6 +48,19 @@ class OfficeArchive {
     entry.header.writeUInt32LE(updated.length, 24);
   }
 
+  read(filename) {
+    const entry = this.entries.get(filename);
+    if (!entry) throw new Error('В архиве отсутствует ' + filename);
+    const method = entry.header.readUInt16LE(10);
+    if (method === 0) return entry.data.toString('utf8');
+    if (method === 8) return inflateRawSync(entry.data).toString('utf8');
+    throw new Error('Неизвестный формат сжатия ' + filename);
+  }
+
+  replace(filename, content) {
+    this.update(filename, () => content);
+  }
+
   pack() {
     const files = [];
     const directory = [];

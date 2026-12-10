@@ -133,3 +133,6 @@ dialog::backdrop { background: #14382c55; }
 .link-row input { width:17px; height:17px; accent-color:var(--green); }
 .link-row button { padding:5px 10px; }
 .link-row button[aria-pressed=true] { background:#e4efe5; color:var(--green); }
+/* Imported Mini-Link TN interval measurement tables. */
+.compact-field { min-width:115px; }
+@media (max-width:680px) { .measure input { min-width:72px; } }
