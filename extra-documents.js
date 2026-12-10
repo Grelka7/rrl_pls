@@ -40,7 +40,7 @@ function resolveForm(form, catalog) {
     const right = lookup(input.right, 'site', 'второй узел участка ' + (index + 1));
     if (left.id === right.id) throw new Error('Выберите разные узлы участка ' + (index + 1));
     const readings = {};
-    for (const {row, label} of model.rows) {
+    for (const {row, label} of (base.rows || model.rows)) {
       readings[row] = base.readings[row].map((_, col) => {
         const value = String(input.readings?.[row]?.[col] ?? '').trim();
         if (!value) throw new Error('Заполните «' + label + '» на участке ' + (index + 1));
@@ -62,7 +62,7 @@ function resolveForm(form, catalog) {
       if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) throw new Error('Проверьте справочные данные участка ' + (index + 1));
       reference[key] = Number(value);
     }
-    return { templateIndex, left, right, readings, cables, reference, comment: String(input.comment || '').trim() };
+    return { templateIndex, left, right, readings, cables, reference, formulaRows:base.formulaRows || [], comment: String(input.comment || '').trim() };
   });
   return { equipment, date, people, worker: workers.map(person => person.name).join(', '), segments, conclusion };
 }
@@ -117,43 +117,74 @@ function makeMicroProtocol(data) {
   return archive.pack();
 }
 
+function wrapComment(value, maxLines, width) {
+  const words = String(value || '').trim().split(/\s+/).filter(Boolean);
+  const lines = [];
+  while (words.length && lines.length < maxLines) {
+    let line = '';
+    while (words.length && (line.length + words[0].length + 1 <= width || !line)) line += (line ? ' ' : '') + words.shift();
+    lines.push(line);
+  }
+  while (words.length && lines.length) lines[lines.length-1] += ' ' + words.shift();
+  return Array.from({length:maxLines}, (_, i) => lines[i] || '');
+}
+
 function makeMikProtocol(data) {
-  const archive = load('mik-protocol.xlsx');
-  data.segments.forEach(s => {
-    const i = s.templateIndex;
+  const s = data.segments[0];
+  const serial = +data.date / 86400000 + 25569;
+  if (s.templateIndex === 0) {
+    const archive = load('mik-ztgp-protocol.xlsx');
     const cells = {
-      A5: 'на участках связи ' + s.left.name + ' и ' + s.right.name,
-      Y7:s.left.name, AM7:s.right.name, Y22:s.left.name, AM22:s.right.name,
-      A34:'Дополнительные комментарии и наблюдения:', A35:s.comment, A36:'', A37:'',
-      X41:+data.date / 86400000 + 25569, AF41:data.worker
+      A5:'на участках связи ' + s.left.name + ' и ' + s.right.name,
+      Y7:s.left.name, AM7:s.right.name, Y47:s.left.name, AM47:s.right.name,
+      X40:serial, AF40:data.worker, X85:serial, AF85:data.worker,
+      A68:'Дополнительные комментарии и наблюдения:'
     };
     for (const [row, values] of Object.entries(s.readings)) {
+      if (s.formulaRows.includes(Number(row))) continue;
       const cols = row === '9' ? ['Y','AM'] : ['Y','AF','AM','AT'];
       values.forEach((value, j) => { cells[cols[j]+row] = value; });
     }
-    [23,25,27,29,31].forEach((row, check) => ['Z','AN'].forEach((col, side) => {
+    wrapComment(s.comment, 5, 86).forEach((line, i) => { cells['A'+(69+i)] = line; });
+    [48,50,52,54,56,58,60,62,64].forEach((row, check) => ['Z','AN'].forEach((col, side) => {
       const ok = s.cables[check*2+side];
       cells[col+row] = ok ? '√' : '';
       cells[col+(row+1)] = ok ? '' : '√';
     }));
-    archive.update('xl/worksheets/sheet' + (i+1) + '.xml', xml => editCells(xml, cells, []));
-  });
-  const reference = Object.assign({}, ...data.segments.map(segment => segment.reference));
-  data.segments.forEach(s => {
-    const i = s.templateIndex;
-    const base = i === 0 ? 0 : 25;
-    reference['B' + (3 + base)] = s.left.name + ' — ' + s.right.name;
-    for (let j = 0; j < 4; j++) {
-      const site = j < 2 ? s.left.name : s.right.name;
-      const module = j % 2 + 1;
-      reference['H' + (12 + base + j)] = module + ' ствол ' + site;
-      reference['B' + (17 + base + j)] = 'Мощность передатчика ' + site + ', ' + module + ' ствол';
-      reference['F' + (22 + base + j)] = module + ' ствол ' + site;
-    }
-  });
-  archive.update('xl/worksheets/sheet3.xml', xml => editCells(xml, reference, []));
-  const i = data.segments[0].templateIndex;
-  scopeWorkbook(archive, i, ['КГП-Сев.КГП','КГП-Зап.КГП '], i === 0 ? [3,25] : [28,50]);
+    archive.update('xl/worksheets/sheet1.xml', xml => editCells(xml, cells));
+    archive.update('xl/worksheets/sheet6.xml', xml => editCells(xml, {
+      ...s.reference, B3:s.left.name + ' — ' + s.right.name
+    }));
+    archive.update('xl/workbook.xml', xml => xml.replace(/<calcPr\b[^>]*\/>/, '<calcPr calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/>'));
+    return archive.pack();
+  }
+
+  const archive = load('mik-protocol.xlsx');
+  const sheet = s.templateIndex;
+  const sheetName = sheet === 1 ? 'КГП-Сев.КГП' : 'КГП-Зап.КГП ';
+  const cells = {
+    A5:'на участках связи ' + s.left.name + ' и ' + s.right.name,
+    Y7:s.left.name, AM7:s.right.name, Y22:s.left.name, AM22:s.right.name,
+    A34:'Дополнительные комментарии и наблюдения:',
+    X41:serial, AF41:data.worker
+  };
+  wrapComment(s.comment, 3, 82).forEach((line, i) => { cells['A'+(35+i)] = line; });
+  for (const [row, values] of Object.entries(s.readings)) {
+    if (s.formulaRows.includes(Number(row))) continue;
+    const cols = row === '9' ? ['Y','AM'] : ['Y','AF','AM','AT'];
+    values.forEach((value, j) => { cells[cols[j]+row] = value; });
+  }
+  [23,25,27,29,31].forEach((row, check) => ['Z','AN'].forEach((col, side) => {
+    const ok = s.cables[check*2+side];
+    cells[col+row] = ok ? '√' : '';
+    cells[col+(row+1)] = ok ? '' : '√';
+  }));
+  archive.update('xl/worksheets/sheet' + sheet + '.xml', xml => editCells(xml, cells));
+  const reference = { ...s.reference };
+  reference[sheet === 1 ? 'B3' : 'B28'] = s.left.name + ' — ' + s.right.name;
+  archive.update('xl/worksheets/sheet3.xml', xml => editCells(xml, reference));
+  const idx = sheet - 1;
+  scopeWorkbook(archive, idx, ['КГП-Сев.КГП','КГП-Зап.КГП '], idx === 0 ? [3,25] : [28,50]);
   return archive.pack();
 }
 

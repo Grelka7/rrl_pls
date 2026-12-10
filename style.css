@@ -133,6 +133,11 @@ dialog::backdrop { background: #14382c55; }
 .link-row input { width:17px; height:17px; accent-color:var(--green); }
 .link-row button { padding:5px 10px; }
 .link-row button[aria-pressed=true] { background:#e4efe5; color:var(--green); }
+.icon-action { display:inline-grid; place-items:center; width:34px; height:34px; padding:6px!important; margin-left:4px; border:1px solid transparent!important; border-radius:7px; background:transparent!important; cursor:pointer; }
+.icon-action svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.edit-action { color:#38745c!important; }
+.delete-action { color:#c43d38!important; }
+.icon-action:hover { background:#f2f4ef!important; border-color:#dbe2d9!important; }
 /* Imported Mini-Link TN interval measurement tables. */
 .compact-field { min-width:115px; }
 @media (max-width:680px) { .measure input { min-width:72px; } }

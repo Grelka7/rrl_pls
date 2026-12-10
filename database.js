@@ -1,5 +1,7 @@
 const sqlite3 = require('sqlite3');
 const importedProtocols = require('./imported-protocols.json');
+const microImport = require('./micro-import.json');
+const mikImport = require('./mik-import.json');
 
 const seed = [
   ['site', 'г. Губкинский', 'г. Губкинский', 'ГУС'],
@@ -8,8 +10,22 @@ const seed = [
   ['site', 'ЗТГП', 'ЗТГП', 'ЗТГП'],
   ['person', 'Удалов И.С.', 'нач. уч. связи № 2 ГЦС УС', ''],
   ['person', 'Рахнянский Д.Е.', 'инженер ПЛС Управления связи', ''],
-  ['person', 'Гордиец А.Ф.', 'инженер уч. связи № 2 ГЦС УС', '']
+  ['person', 'Гордиец А.Ф.', 'инженер уч. связи № 2 ГЦС УС', ''],
+  ['person', 'Амплеев И.А.', 'начальник уч. № 3 ГЦС УС', ''],
+  ['person', 'Беспечанский А.В.', 'инженер ГУС', ''],
+  ['person', 'Габдуллин Э.Р.', 'инженер ПЛС УС', ''],
+  ['person', 'Габрель В.К.', 'электромеханик связи ВяГП', ''],
+  ['person', 'Головченко А.Н.', 'инженер уч. № 3 ГЦС УС', ''],
+  ['person', 'Иванов Д.В.', 'инженер уч. связи № 1 ГЦС УС', ''],
+  ['person', 'Кулиничев А.А.', 'инженер ПЛС УС', ''],
+  ['person', 'Лапин В.М.', 'начальник ПЛС', ''],
+  ['person', 'Лобанов О.Н.', 'начальник Губкинского узла связи', ''],
+  ['person', 'Попович Ю.В.', 'начальник уч. связи № 1 ГЦС УС', ''],
+  ['person', 'Редько С.В.', 'начальник уч. связи № 1 ГЦС УС', ''],
+  ['person', 'Зинуров Т.Н.', 'и.о. начальника уч. № 1 НЦС', '']
 ];
+
+const personKey = name => String(name ?? '').normalize('NFKC').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[.\s]/g, '');
 
 class Database {
   constructor(filename) {
@@ -51,6 +67,16 @@ class Database {
       if (!initialized.length) {
         for (const record of seed) await this.run('INSERT INTO catalog(kind,name,detail,code) VALUES(?,?,?,?)', record);
         await this.run("INSERT INTO settings VALUES('initialized','1')");
+      }
+      if (!(await this.all("SELECT 1 FROM settings WHERE key='employees-import-v1'")).length) {
+        const known = new Set((await this.all("SELECT name FROM catalog WHERE kind='person'")).map(person => personKey(person.name)));
+        for (const [, name, detail] of seed.filter(record => record[0] === 'person')) {
+          const key = personKey(name);
+          if (known.has(key)) continue;
+          await this.run("INSERT INTO catalog(kind,name,detail,code) VALUES('person',?,?, '')", [name, detail]);
+          known.add(key);
+        }
+        await this.run("INSERT INTO settings(key,value) VALUES('employees-import-v1','1')");
       }
       await this.run('CREATE TABLE IF NOT EXISTS intervals (id INTEGER PRIMARY KEY, equipment TEXT NOT NULL, left_id INTEGER NOT NULL, right_id INTEGER NOT NULL, template_idx INTEGER NOT NULL, parameters TEXT NOT NULL, UNIQUE(equipment,left_id,right_id))');
       if (!(await this.all("SELECT 1 FROM settings WHERE key='intervals-initialized'")).length) {
@@ -100,6 +126,74 @@ class Database {
           conclusion:'Проверка выполнена по параметрам исходных протоколов.' };
         await this.run("INSERT OR REPLACE INTO settings(key,value) VALUES('draft:tn',?)", [JSON.stringify(initialForm)]);
         await this.run("INSERT INTO settings(key,value) VALUES('protocol-import-v1','1')");
+      }
+      if (!(await this.all("SELECT 1 FROM settings WHERE key='micro-import-v1'")).length) {
+        // Replace the previous Micro Link GS samples with the six source intervals.
+        await this.run("DELETE FROM intervals WHERE equipment='micro'");
+        await this.run("DELETE FROM catalog WHERE kind='site' AND equipment='micro'");
+        const nodeIds = new Map();
+        const details = { UPPG:'Муравленковское УППГ', KGP:'КГП (вост. купол)' };
+        for (const section of microImport.segments) {
+          for (const rawName of [section.left, section.right]) {
+            const name = String(rawName).trim();
+            if (!name || nodeIds.has(name)) continue;
+            const match = /^GMP(\d+)([AB])$/.exec(name);
+            const detail = details[name] || (match ? 'ГМП-' + match[1] + match[2] : name);
+            const code = name.slice(0, 25);
+            const id = await this.run("INSERT INTO catalog(kind,equipment,name,detail,code) VALUES('site','micro',?,?,?)", [name, detail, code]);
+            nodeIds.set(name, id);
+          }
+        }
+        const sourceModel = require('./equipment-data.json').micro;
+        for (const [index, section] of microImport.segments.entries()) {
+          const base = sourceModel.segments[index];
+          const parameters = { ...base, readings:section.readings, cables:section.cables, comment:section.comment,
+            sourceProtocol:'micro-gs-2025', sourceDate:section.sourceDate, sourceWorker:section.sourceWorker };
+          await this.run('INSERT INTO intervals(equipment,left_id,right_id,template_idx,parameters) VALUES(?,?,?,?,?)',
+            ['micro', nodeIds.get(section.left), nodeIds.get(section.right), index, JSON.stringify(parameters)]);
+        }
+        const today = new Date();
+        const date = [today.getFullYear(), String(today.getMonth()+1).padStart(2,'0'), String(today.getDate()).padStart(2,'0')].join('-');
+        const people = await this.all("SELECT id FROM catalog WHERE kind='person' ORDER BY id LIMIT 3");
+        const personIds = people.map(person => person.id);
+        const initialForm = { equipment:'micro', date, worker:personIds[1] || personIds[0] || 0, worker2:0,
+          people:[personIds[0] || 0,personIds[1] || 0,personIds[2] || 0], segments:[],
+          conclusion:'Проверка выполнена по параметрам исходного протокола Micro Link G-S.' };
+        await this.run("INSERT OR REPLACE INTO settings(key,value) VALUES('draft:micro',?)", [JSON.stringify(initialForm)]);
+        await this.run("INSERT INTO settings(key,value) VALUES('micro-import-v1','1')");
+      }
+      if (!(await this.all("SELECT 1 FROM settings WHERE key='mik-import-v1'")).length) {
+        // Replace the former MIK-РЛ sample links with the three intervals from the supplied protocols.
+        await this.run("DELETE FROM intervals WHERE equipment='mik'");
+        await this.run("DELETE FROM catalog WHERE kind='site' AND equipment='mik'");
+        const nodeIds = new Map();
+        for (const section of mikImport.segments) {
+          for (const rawName of [section.leftName, section.rightName]) {
+            const name = String(rawName).trim();
+            if (!name || nodeIds.has(name)) continue;
+            const code = name.replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 25) || 'MIK';
+            const id = await this.run("INSERT INTO catalog(kind,equipment,name,detail,code) VALUES('site','mik',?,?,?)", [name, name, code]);
+            nodeIds.set(name, id);
+          }
+        }
+        const model = require('./equipment-data.json').mik;
+        for (const [index, section] of mikImport.segments.entries()) {
+          const base = model.segments[index];
+          const parameters = { ...base, readings:section.readings, cables:section.cables, comment:section.comment,
+            sourceProtocol:section.source, sourceWorkbook:section.sourceWorkbook, sourceSheet:section.sourceSheet,
+            sourceDate:section.sourceDate, sourceWorker:section.sourceWorker };
+          await this.run('INSERT INTO intervals(equipment,left_id,right_id,template_idx,parameters) VALUES(?,?,?,?,?)',
+            ['mik', nodeIds.get(section.leftName), nodeIds.get(section.rightName), section.templateIndex, JSON.stringify(parameters)]);
+        }
+        const today = new Date();
+        const date = [today.getFullYear(), String(today.getMonth()+1).padStart(2,'0'), String(today.getDate()).padStart(2,'0')].join('-');
+        const people = await this.all("SELECT id FROM catalog WHERE kind='person' ORDER BY id LIMIT 3");
+        const personIds = people.map(person => person.id);
+        const initialForm = { equipment:'mik', date, worker:personIds[1] || personIds[0] || 0, worker2:0,
+          people:[personIds[0] || 0,personIds[1] || 0,personIds[2] || 0], segments:[],
+          conclusion:'Проверка выполнена по параметрам исходных протоколов МИК-РЛ.' };
+        await this.run("INSERT OR REPLACE INTO settings(key,value) VALUES('draft:mik',?)", [JSON.stringify(initialForm)]);
+        await this.run("INSERT INTO settings(key,value) VALUES('mik-import-v1','1')");
       }
       await this.run('COMMIT');
     } catch (error) {

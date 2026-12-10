@@ -45,6 +45,8 @@
       "*.css",
       "protocol-data.json",
       "imported-protocols.json",
+      "micro-import.json",
+      "mik-import.json",
       "templates/**/*",
       "build/icon.png",
       "!package_electron.json",

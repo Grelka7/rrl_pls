@@ -2,6 +2,8 @@
 
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pencilIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/></svg>';
+const trashIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 const personLabels = ['Председатель', 'Член комиссии 1', 'Член комиссии 2'];
 const referenceLabels = {
   E3:'Длина пролёта, км', E4:'Диаметр первой антенны, м', G4:'Диаметр второй антенны, м',
@@ -16,7 +18,7 @@ const referenceLabels = {
 const equipmentNames = {tn:'Mini Link TN', micro:'Micro Link GS', mik:'МИК-РЛ'};
 let catalog, model, form, history = [], models, forms = {}, equipment = 'tn';
 let nav = 'form', tab = 'general', segmentIndex = 0, dirty = false, busy = false;
-let editing, removing, removingInterval = false, noticeTimer, intervals = [];
+let editing, removing, removingInterval = false, noticeTimer, intervals = [], autosaveTimer, autosaveVersion = 0;
 const unchecked = new WeakMap();
 const formCatalog = () => {
   const saved = form?.catalogSnapshot || [];
@@ -40,7 +42,20 @@ function report(error) {
 }
 function markDirty() {
   dirty = true;
-  $('#draft-state').textContent = 'Есть изменения';
+  $('#draft-state').textContent = 'Сохранение текущих параметров…';
+  clearTimeout(autosaveTimer);
+  const version = ++autosaveVersion;
+  const activeForm = form;
+  const snapshot = structuredClone(form);
+  snapshot.saved = true;
+  autosaveTimer = setTimeout(() => {
+    window.ppr.saveDraft(snapshot).then(() => {
+      if (version !== autosaveVersion || activeForm !== form) return;
+      form.saved = true;
+      dirty = false;
+      $('#draft-state').textContent = 'Текущие параметры сохранены';
+    }).catch(error => notify('Не удалось автоматически сохранить параметры: ' + report(error), true));
+  }, 350);
 }
 
 function selectBox(label, kind, value, binding) {
@@ -103,7 +118,7 @@ function intervalPicker() {
       const key = intervalKey(s), index = form.segments.findIndex(item => intervalKey(item) === key);
       return `<div class="link-row"><label><input type="checkbox" data-link="${esc(key)}" ${index >= 0 ? 'checked' : ''}>${esc(route(s))}</label>
       <div class="row-actions">${index < 0 ? '' : `<button class="secondary" data-route="${index}" aria-pressed="${index === segmentIndex}">Измерения</button>`}
-      ${s.intervalId && known.has(key) ? `<button class="danger" data-remove-interval="${s.intervalId}">Удалить</button>` : ''}</div></div>`;
+      ${s.intervalId && known.has(key) ? `<button class="icon-action delete-action" data-remove-interval="${s.intervalId}" title="Удалить участок" aria-label="Удалить участок ${esc(route(s))}">${trashIcon}</button>` : ''}</div></div>`;
     }).join('')}</div></section>`;
 }
 
@@ -129,7 +144,8 @@ function protocolView() {
   const picker = intervalPicker();
   if (!form.segments.length) return picker;
   const s = form.segments[segmentIndex];
-  const heading = `<section class="card card-head"><div><h2>${esc(route(s))}</h2>${s.source ? `<p class="hint">${esc(s.equipmentHeading)} · исходный лист «${esc(s.sheet)}»</p>` : ''}</div>${s.intervalId ? '<button class="secondary" data-defaults>Запомнить параметры участка</button>' : ''}</section>`;
+  const sourceInfo = s.source ? `<p class="hint">${esc(s.equipmentHeading)} · исходный лист «${esc(s.sheet)}»</p>` : s.sourceProtocol ? `<p class="hint">Исходный протокол Micro Link G-S от ${esc(s.sourceDate)} · ${esc(s.sourceWorker)}</p>` : '';
+  const heading = `<section class="card card-head"><div><h2>${esc(route(s))}</h2>${sourceInfo}</div>${s.intervalId ? '<button class="secondary" data-defaults>Запомнить параметры участка</button>' : ''}</section>`;
   return `<div class="stack">${picker}${heading}${s.source ? importedMeasurements(s) : equipment === 'tn' ? tnMeasurements(s) : extraProtocolView()}</div>`;
 }
 
@@ -166,14 +182,15 @@ function tnMeasurements(s) {
 
 function extraProtocolView() {
   const s = form.segments[segmentIndex];
+  const segmentModel = model.segments[s.templateIndex] || model;
   const checks = equipment === 'micro'
     ? ['Сигнал аварии ближней станции','Сигнал аварии дальней станции','Кабели трафика','Кабели снижения','Переключение через Subnetwork Craft Terminal','Проверка резервирования']
-    : ['Аварийная сигнализация станций','Преобразователь питания','Кабели снижения','Служебный канал','Ошибки BER за 24 часа'];
-  return `<div class="stack"><section class="card"><h2>Измерения</h2><div class="scroll-table"><table class="measure"><thead>
+    : (segmentModel.checks || ['Аварийная сигнализация станций','Преобразователь питания','Кабели снижения','Служебный канал','Ошибки BER за 24 часа']);
+  return `<div class="stack"><section class="card"><h2>Измерения</h2>${equipment === 'mik' && segmentModel.formulaRows?.length ? '<p class="hint">Расчётные значения пересчитываются в Excel при открытии протокола.</p>' : ''}<div class="scroll-table"><table class="measure"><thead>
     <tr><th rowspan="2">Параметр</th><th colspan="2">${esc(siteName(s.left))}</th><th colspan="2">${esc(siteName(s.right))}</th></tr>
     <tr><th>Модуль 1</th><th>Модуль 2</th><th>Модуль 1</th><th>Модуль 2</th></tr></thead><tbody>
-    ${model.rows.map(({row,label,unit}) => `<tr><th scope="row">${esc(label)}${unit ? `<small>${esc(unit)}</small>` : ''}</th>${s.readings[row].map((value, i) =>
-      `<td colspan="${s.readings[row].length === 2 ? 2 : 1}"><input aria-label="${esc(label)} · ${i+1}" data-row="${row}" data-col="${i}" inputmode="${(equipment === 'micro' ? [5,10].includes(row) : row === 12) ? 'text' : 'decimal'}" value="${esc(value)}"></td>`).join('')}</tr>`).join('')}
+    ${(equipment === 'mik' ? segmentModel.rows : model.rows).map(({row,label,unit}) => `<tr><th scope="row">${esc(label)}${unit ? `<small>${esc(unit)}</small>` : ''}</th>${s.readings[row].map((value, i) =>
+      `<td colspan="${s.readings[row].length === 2 ? 2 : 1}"><input aria-label="${esc(label)} · ${i+1}" data-row="${row}" data-col="${i}" inputmode="${(equipment === 'micro' ? [5,10].includes(row) : row === 12) ? 'text' : 'decimal'}" ${segmentModel.formulaRows?.includes(row) ? 'readonly' : ''} value="${esc(value)}"></td>`).join('')}</tr>`).join('')}
     </tbody></table></div></section>
     <section class="card"><h2>Проверка оборудования</h2><div class="fields">${checks.flatMap((label,k) => [s.left,s.right].map((site,j) => {
       const n=k*2+j, v=s.cables[n];
@@ -183,7 +200,7 @@ function extraProtocolView() {
         `<option value="${value}" ${selected === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
     })).join('')}</div></section>
     ${equipment === 'mik' ? `<details class="card"><summary>Справочные данные для расчётов</summary><div class="fields">${Object.entries(s.reference).map(([key,v]) =>
-      `<label class="field">${esc(model.segments[s.templateIndex].referenceLabels[key])}<input data-ref="${key}" inputmode="decimal" value="${esc(v)}"></label>`).join('')}</div></details>` : ''}
+      `<label class="field">${esc(segmentModel.referenceLabels[key] || referenceLabels[key] || key)}<input data-ref="${key}" inputmode="decimal" value="${esc(v)}"></label>`).join('')}</div></details>` : ''}
     <section class="card"><h2>Комментарии и наблюдения</h2><textarea rows="3" maxlength="800" aria-label="Комментарии по участку" data-comment>${esc(s.comment)}</textarea></section></div>`;
 }
 
@@ -192,7 +209,7 @@ function catalogView() {
   const records = catalog.filter(x => x.kind === kind && (kind !== 'site' || (x.equipment || 'tn') === equipment));
   const desc = kind === 'site' ? 'Название для акта' : 'Должность';
   return `<section class="card directory"><table><thead><tr><th>${kind === 'site' ? 'Объект в протоколе' : 'Фамилия и инициалы'}</th><th>${desc}</th>${kind === 'site' ? '<th>Сокращение</th>' : ''}<th></th></tr></thead><tbody>
-    ${records.map(x => `<tr><th scope="row">${esc(x.name)}</th><td>${esc(x.detail)}</td>${kind === 'site' ? `<td>${esc(x.code)}</td>` : ''}<td class="row-actions"><button data-edit="${x.id}">Изменить</button><button data-remove="${x.id}" aria-label="Удалить ${esc(x.name)}" title="Удалить">×</button></td></tr>`).join('')}
+    ${records.map(x => `<tr><th scope="row">${esc(x.name)}</th><td>${esc(x.detail)}</td>${kind === 'site' ? `<td>${esc(x.code)}</td>` : ''}<td class="row-actions"><button class="icon-action edit-action" data-edit="${x.id}" title="Изменить" aria-label="Изменить ${esc(x.name)}">${pencilIcon}</button><button class="icon-action delete-action" data-remove="${x.id}" aria-label="Удалить ${esc(x.name)}" title="Удалить">${trashIcon}</button></td></tr>`).join('')}
     </tbody></table>${records.length ? '' : '<p class="hint">Справочник пуст. Добавьте первую запись.</p>'}</section>`;
 }
 
@@ -211,7 +228,7 @@ function render() {
   $('#head-action').innerHTML = atForm || nav === 'history' ? '' : `<button class="primary" data-add>＋ ${nav === 'sites' ? 'Добавить объект' : 'Добавить сотрудника'}</button>`;
   $('#workspace').innerHTML = atForm ? tabs() + (tab === 'general' ? generalView() : protocolView()) : nav === 'history' ? historyView() : catalogView();
   $('#actions').hidden = !atForm;
-  $('#draft-state').textContent = dirty ? 'Есть изменения' : form.saved ? 'Черновик сохранён' : 'Новая карточка';
+  $('#draft-state').textContent = dirty ? 'Сохранение текущих параметров…' : form.saved ? 'Текущие параметры сохранены' : 'Автосохранение включено';
 }
 
 function field(label,key,value,max=160) {
@@ -375,33 +392,23 @@ $('#workspace').addEventListener('input',e => {
 async function perform(exporting) {
   if (busy) return;
   busy = true;
-  $('#save').disabled = $('#export').disabled = true;
+  $('#export').disabled = true;
   try {
     const snapshot = structuredClone(form);
     snapshot.saved = true;
     if (exporting) {
       const folder = await window.ppr.exportFiles(snapshot);
       if (!folder) return;
+      history = await window.ppr.history();
       notify('Акт и протокол сохранены в ' + folder);
     }
     await window.ppr.saveDraft(snapshot);
     form.saved = true;
     dirty = JSON.stringify({...form,saved:true}) !== JSON.stringify(snapshot);
-    $('#draft-state').textContent = dirty ? 'Есть изменения' : 'Черновик сохранён';
+    $('#draft-state').textContent = dirty ? 'Сохранение текущих параметров…' : 'Текущие параметры сохранены';
   } catch (error) { notify(report(error),true); }
-  finally { busy=false; $('#save').disabled = $('#export').disabled = false; }
+  finally { busy=false; $('#export').disabled = false; }
 }
-$('#history-save').onclick = async () => {
-  if (busy) return;
-  busy = true;
-  $('#history-save').disabled = true;
-  try {
-    history = await window.ppr.historySave(structuredClone(form));
-    notify('Проверка сохранена в историю');
-  } catch (error) { notify(report(error), true); }
-  finally { busy = false; $('#history-save').disabled = false; }
-};
-$('#save').onclick = () => perform(false);
 $('#export').onclick = () => perform(true);
 
 function newForm(type) {

@@ -109,15 +109,14 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('draft-save', (_, form) => database.saveDraft(form));
     ipcMain.handle('history-list', () => database.history());
     ipcMain.handle('history-get', (_, id) => database.inspection(id));
-    ipcMain.handle('history-save', async (_, form) => {
+    ipcMain.handle('export', async (_, form) => {
+      await database.saveDraft({ ...form, saved:true });
+      const folder = await exportFiles(form);
+      if (!folder) return null;
       const catalog = await catalogFor(form);
-      if (form.equipment === 'tn' && form.segments?.some(segment => segment.source)) importedDocuments.resolveImportedForm(form, catalog);
-      else if (form.equipment && form.equipment !== 'tn') extraDocuments.resolveForm(form, catalog);
-      else resolveForm(form, catalog);
       await database.saveInspection({ ...form, catalogSnapshot: catalog });
-      return database.history();
+      return folder;
     });
-    ipcMain.handle('export', (_, form) => exportFiles(form));
     openWindow();
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) openWindow(); });
   }).catch(error => {

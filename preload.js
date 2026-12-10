@@ -10,7 +10,6 @@ contextBridge.exposeInMainWorld('ppr', {
   saveDraft: form => ipcRenderer.invoke('draft-save', form),
   history: () => ipcRenderer.invoke('history-list'),
   historyGet: id => ipcRenderer.invoke('history-get', id),
-  historySave: form => ipcRenderer.invoke('history-save', form),
   exportFiles: form => ipcRenderer.invoke('export', form)
 });
 
