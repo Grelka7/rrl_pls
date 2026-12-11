@@ -12,24 +12,34 @@
   <aside class="sidebar">
     <div class="brand"><img src="build/icon.png" alt=""><div><strong>ППР</strong><small>Управление связи</small></div></div>
     <nav aria-label="Основная навигация">
-      <button data-nav="form" class="active"><span aria-hidden="true">▤</span> Акт проверки</button>
-      <button data-nav="sites"><span aria-hidden="true">⌖</span> Объекты</button>
-      <button data-nav="people"><span aria-hidden="true">♧</span> Сотрудники</button>
-      <button data-nav="history"><span aria-hidden="true">◷</span> История</button>
+      <button data-nav="form" class="active" title="Акт проверки"><span class="nav-icon" aria-hidden="true"><i></i></span> Акт проверки</button>
+      <button data-nav="sites" title="Объекты"><span class="nav-icon" aria-hidden="true"><i></i></span> Объекты</button>
+      <button data-nav="people" title="Сотрудники"><span class="nav-icon" aria-hidden="true"><i></i></span> Сотрудники</button>
+      <button data-nav="history" title="История"><span class="nav-icon" aria-hidden="true"><i></i></span> История</button>
     </nav>
     <div class="side-foot">design by grelka ©</div>
   </aside>
   <main>
-    <header class="topbar"><div class="equipment-switch" aria-label="Тип оборудования">
-      <button data-equipment="tn">Mini Link TN</button>
-      <button data-equipment="micro">Micro Link GS</button>
-      <button data-equipment="mik">МИК-РЛ</button>
-    </div></header>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <span class="equipment-label" id="equipment-label">Тип оборудования</span>
+        <div class="equipment-switch" role="group" aria-labelledby="equipment-label">
+          <button data-equipment="tn">Mini Link TN</button>
+          <button data-equipment="micro">Micro Link GS</button>
+          <button data-equipment="mik">МИК-РЛ</button>
+        </div>
+      </div>
+    </header>
     <div class="page">
       <header class="page-head"><div><p class="eyebrow" id="section-label">ОФОРМЛЕНИЕ ДОКУМЕНТОВ</p><h1 id="page-title">Карточка проверки</h1></div><div id="head-action"></div></header>
       <section id="workspace" aria-label="Содержание">Загрузка…</section>
     </div>
-    <footer id="actions" hidden><div id="draft-state" aria-live="polite"></div><button id="export" class="primary">Создать документы <span aria-hidden="true">↗</span></button></footer>
+    <footer id="actions" hidden>
+      <div class="actions-inner">
+        <div id="draft-state" aria-live="polite"></div>
+        <button id="export" class="primary">Создать документы <span aria-hidden="true">↗</span></button>
+      </div>
+    </footer>
   </main>
   <div id="notice" role="status" hidden></div>
   <dialog id="record-dialog"><form id="record-form"><div class="dialog-head"><h2 id="record-title"></h2><button type="button" class="icon" data-close aria-label="Закрыть">×</button></div><div id="record-fields"></div><p class="error" id="record-error" role="alert"></p><div class="dialog-actions"><button type="button" class="secondary" data-close>Отмена</button><button class="primary" type="submit">Сохранить</button></div></form></dialog>

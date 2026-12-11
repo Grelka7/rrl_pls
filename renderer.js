@@ -77,7 +77,7 @@ function generalView() {
     <section class="card"><h2>Состав комиссии</h2><div class="commission">${personLabels.map((label, i) =>
       `<div>${selectBox(label, 'person', form.people[i], `data-person="${i}"`)}<small>${esc(find(form.people[i])?.detail || 'Должность из справочника')}</small></div>`
     ).join('')}</div></section>
-    <section class="card"><h2>Заключение комиссии</h2><label class="field"><span class="sr-only">Текст заключения для акта</span><textarea rows="3" maxlength="1600" data-key="conclusion">${esc(form.conclusion)}</textarea></label></section>
+    <section class="card conclusion-card"><h2>Заключение комиссии</h2><label class="field"><span class="sr-only">Текст заключения для акта</span><textarea rows="3" maxlength="1600" data-key="conclusion">${esc(form.conclusion)}</textarea></label></section>
     </div></div>`;
 }
 
@@ -223,8 +223,8 @@ function render() {
   const atForm = nav === 'form';
   document.querySelectorAll('[data-equipment]').forEach(b => b.classList.toggle('selected', b.dataset.equipment === equipment));
   document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === nav));
-  $('#section-label').textContent = '';
-  $('#page-title').textContent = atForm ? '' : nav === 'sites' ? 'Объекты связи' : nav === 'people' ? 'Сотрудники' : 'История';
+  $('#section-label').textContent = atForm ? equipmentNames[equipment].toLocaleUpperCase('ru') + ' · ПЛАНОВО-ПРОФИЛАКТИЧЕСКИЕ РАБОТЫ' : nav === 'history' ? 'АРХИВ ПРОВЕРОК' : 'СПРАВОЧНИК';
+  $('#page-title').textContent = atForm ? 'Оформление проверки' : nav === 'sites' ? 'Объекты связи' : nav === 'people' ? 'Сотрудники' : 'История';
   $('#head-action').innerHTML = atForm || nav === 'history' ? '' : `<button class="primary" data-add>＋ ${nav === 'sites' ? 'Добавить объект' : 'Добавить сотрудника'}</button>`;
   $('#workspace').innerHTML = atForm ? tabs() + (tab === 'general' ? generalView() : protocolView()) : nav === 'history' ? historyView() : catalogView();
   $('#actions').hidden = !atForm;
